@@ -1,0 +1,389 @@
+query,platforms_allowed,config,operator,estimate_lo_ms,estimate_hi_ms
+Q1,java,wayang-default,JavaLocalCallbackSink[collect()],2,8
+Q1,java,wayang-default,JavaTextFileSource[Load lineitem],1831,2023
+Q1,java,wayang-default,JavaMap[Finalize aggregation],8,491
+Q1,java,wayang-default,JavaMap[Parse lineitem],551,4887
+Q1,java,wayang-default,JavaMap[Project attributes],57,4887
+Q1,java,wayang-default,JavaFilter[Filter by shipdate],292,4816
+Q1,java,wayang-default,JavaReduceBy[Aggregate],200,4531
+Q1,java,wayang-machine,JavaLocalCallbackSink[collect()],2,6
+Q1,java,wayang-machine,JavaTextFileSource[Load lineitem],1237,1367
+Q1,java,wayang-machine,JavaMap[Finalize aggregation],5,331
+Q1,java,wayang-machine,JavaMap[Parse lineitem],372,3300
+Q1,java,wayang-machine,JavaMap[Project attributes],40,3300
+Q1,java,wayang-machine,JavaFilter[Filter by shipdate],198,3252
+Q1,java,wayang-machine,JavaReduceBy[Aggregate],135,3059
+Q1,java,learned-local,JavaLocalCallbackSink[collect()],2,6
+Q1,java,learned-local,JavaTextFileSource[Load lineitem],1202,1202
+Q1,java,learned-local,JavaMap[Finalize aggregation],3,3
+Q1,java,learned-local,JavaMap[Parse lineitem],31,31
+Q1,java,learned-local,JavaMap[Project attributes],25,25
+Q1,java,learned-local,JavaFilter[Filter by shipdate],13,13
+Q1,java,learned-local,JavaReduceBy[Aggregate],162,162
+Q1,java,kaggle,JavaLocalCallbackSink[collect()],2,6
+Q1,java,kaggle,JavaTextFileSource[Load lineitem],1237,1367
+Q1,java,kaggle,JavaMap[Finalize aggregation],2,2
+Q1,java,kaggle,JavaMap[Parse lineitem],31,31
+Q1,java,kaggle,JavaMap[Project attributes],18,18
+Q1,java,kaggle,JavaFilter[Filter by shipdate],24,24
+Q1,java,kaggle,JavaReduceBy[Aggregate],160,160
+Q1,java,kaggle-uncalibrated,JavaLocalCallbackSink[collect()],2,6
+Q1,java,kaggle-uncalibrated,JavaTextFileSource[Load lineitem],1237,1367
+Q1,java,kaggle-uncalibrated,JavaMap[Finalize aggregation],5,5
+Q1,java,kaggle-uncalibrated,JavaMap[Parse lineitem],58,58
+Q1,java,kaggle-uncalibrated,JavaMap[Project attributes],35,35
+Q1,java,kaggle-uncalibrated,JavaFilter[Filter by shipdate],45,45
+Q1,java,kaggle-uncalibrated,JavaReduceBy[Aggregate],306,306
+Q1,spark,wayang-default,SparkTextFileSource[Load lineitem],549,606
+Q1,spark,wayang-default,SparkMap[Project attributes],100,3235
+Q1,spark,wayang-default,SparkMap[Parse lineitem],970,3211
+Q1,spark,wayang-default,SparkMap[Finalize aggregation],33,948
+Q1,spark,wayang-default,SparkLocalCallbackSink[collect()],135,1405
+Q1,spark,wayang-default,SparkReduceBy[Aggregate],201,3375
+Q1,spark,wayang-default,SparkFilter[Filter by shipdate],658,2974
+Q1,spark,wayang-machine,SparkTextFileSource[Load lineitem],64,70
+Q1,spark,wayang-machine,SparkMap[Project attributes],13,366
+Q1,spark,wayang-machine,SparkMap[Parse lineitem],111,363
+Q1,spark,wayang-machine,SparkMap[Finalize aggregation],7,110
+Q1,spark,wayang-machine,SparkLocalCallbackSink[collect()],21,165
+Q1,spark,wayang-machine,SparkReduceBy[Aggregate],27,399
+Q1,spark,wayang-machine,SparkFilter[Filter by shipdate],76,336
+Q1,spark,learned-local,SparkTextFileSource[Load lineitem],79,79
+Q1,spark,learned-local,SparkMap[Project attributes],32,32
+Q1,spark,learned-local,SparkMap[Parse lineitem],43,43
+Q1,spark,learned-local,SparkMap[Finalize aggregation],3,3
+Q1,spark,learned-local,SparkLocalCallbackSink[collect()],21,165
+Q1,spark,learned-local,SparkReduceBy[Aggregate],656,656
+Q1,spark,learned-local,SparkFilter[Filter by shipdate],9,9
+Q1,spark,kaggle,SparkTextFileSource[Load lineitem],64,70
+Q1,spark,kaggle,SparkMap[Project attributes],11,11
+Q1,spark,kaggle,SparkMap[Parse lineitem],15,15
+Q1,spark,kaggle,SparkMap[Finalize aggregation],6,6
+Q1,spark,kaggle,SparkLocalCallbackSink[collect()],21,165
+Q1,spark,kaggle,SparkReduceBy[Aggregate],142,142
+Q1,spark,kaggle,SparkFilter[Filter by shipdate],5,5
+Q1,spark,kaggle-uncalibrated,SparkTextFileSource[Load lineitem],64,70
+Q1,spark,kaggle-uncalibrated,SparkMap[Project attributes],34,34
+Q1,spark,kaggle-uncalibrated,SparkMap[Parse lineitem],47,47
+Q1,spark,kaggle-uncalibrated,SparkMap[Finalize aggregation],18,18
+Q1,spark,kaggle-uncalibrated,SparkLocalCallbackSink[collect()],21,165
+Q1,spark,kaggle-uncalibrated,SparkReduceBy[Aggregate],436,436
+Q1,spark,kaggle-uncalibrated,SparkFilter[Filter by shipdate],17,17
+Q1,"java,spark",wayang-default,JavaMap[Parse lineitem],551,4887
+Q1,"java,spark",wayang-default,JavaTextFileSource[Load lineitem],1831,2023
+Q1,"java,spark",wayang-default,JavaMap[Finalize aggregation],8,491
+Q1,"java,spark",wayang-default,JavaReduceBy[Aggregate],200,4531
+Q1,"java,spark",wayang-default,JavaFilter[Filter by shipdate],292,4816
+Q1,"java,spark",wayang-default,JavaLocalCallbackSink[collect()],2,8
+Q1,"java,spark",wayang-default,JavaMap[Project attributes],57,4887
+Q1,"java,spark",wayang-machine,SparkMap[Parse lineitem],111,363
+Q1,"java,spark",wayang-machine,SparkReduceBy[Aggregate],27,399
+Q1,"java,spark",wayang-machine,SparkMap[Project attributes],13,366
+Q1,"java,spark",wayang-machine,SparkTextFileSource[Load lineitem],64,70
+Q1,"java,spark",wayang-machine,SparkFilter[Filter by shipdate],76,336
+Q1,"java,spark",wayang-machine,SparkMap[Finalize aggregation],7,110
+Q1,"java,spark",wayang-machine,JavaLocalCallbackSink[collect()],2,6
+Q1,"java,spark",wayang-machine,SparkCollect[convert out@SparkMap[Finalize aggregation]],9,12
+Q1,"java,spark",learned-local,JavaMap[Parse lineitem],31,31
+Q1,"java,spark",learned-local,JavaTextFileSource[Load lineitem],1202,1202
+Q1,"java,spark",learned-local,JavaMap[Finalize aggregation],3,3
+Q1,"java,spark",learned-local,JavaReduceBy[Aggregate],162,162
+Q1,"java,spark",learned-local,JavaFilter[Filter by shipdate],13,13
+Q1,"java,spark",learned-local,JavaLocalCallbackSink[collect()],2,6
+Q1,"java,spark",learned-local,JavaMap[Project attributes],25,25
+Q1,"java,spark",kaggle,JavaMap[Parse lineitem],31,31
+Q1,"java,spark",kaggle,JavaTextFileSource[Load lineitem],1237,1367
+Q1,"java,spark",kaggle,JavaMap[Finalize aggregation],2,2
+Q1,"java,spark",kaggle,JavaReduceBy[Aggregate],160,160
+Q1,"java,spark",kaggle,JavaFilter[Filter by shipdate],24,24
+Q1,"java,spark",kaggle,JavaLocalCallbackSink[collect()],2,6
+Q1,"java,spark",kaggle,JavaMap[Project attributes],18,18
+Q1,"java,spark",kaggle-uncalibrated,JavaMap[Parse lineitem],58,58
+Q1,"java,spark",kaggle-uncalibrated,JavaTextFileSource[Load lineitem],1237,1367
+Q1,"java,spark",kaggle-uncalibrated,JavaMap[Finalize aggregation],5,5
+Q1,"java,spark",kaggle-uncalibrated,JavaReduceBy[Aggregate],306,306
+Q1,"java,spark",kaggle-uncalibrated,JavaFilter[Filter by shipdate],45,45
+Q1,"java,spark",kaggle-uncalibrated,JavaLocalCallbackSink[collect()],2,6
+Q1,"java,spark",kaggle-uncalibrated,JavaMap[Project attributes],35,35
+Q3,java,wayang-default,JavaMap[Parse orders],139,1222
+Q3,java,wayang-default,JavaMap[Project orders],16,1222
+Q3,java,wayang-default,JavaTextFileSource[Read orders],459,507
+Q3,java,wayang-default,JavaJoin[Join customers with orders],203,1939
+Q3,java,wayang-default,JavaTextFileSource[Read line items],1841,2033
+Q3,java,wayang-default,JavaMap[Project customer-order join product],44,3664
+Q3,java,wayang-default,JavaReduceBy[Aggregate revenue],596,13656
+Q3,java,wayang-default,JavaMap[Parse line items],554,4911
+Q3,java,wayang-default,JavaLocalCallbackSink[collect()],4,22
+Q3,java,wayang-default,JavaTextFileSource[Read customers],49,53
+Q3,java,wayang-default,JavaMap[Project customers],5,32
+Q3,java,wayang-default,JavaFilter[Filter line items],294,4839
+Q3,java,wayang-default,JavaJoin[Join CO with line items],1021,11233
+Q3,java,wayang-default,JavaMap[Project line items],58,4911
+Q3,java,wayang-default,JavaFilter[Filter orders],75,1204
+Q3,java,wayang-default,JavaMap[Parse customers],16,123
+Q3,java,wayang-default,JavaMap[Project CO-line-item join product],167,14729
+Q3,java,wayang-default,JavaFilter[Filter customers],10,77
+Q3,java,wayang-machine,JavaMap[Parse orders],95,826
+Q3,java,wayang-machine,JavaMap[Project orders],12,826
+Q3,java,wayang-machine,JavaTextFileSource[Read orders],311,343
+Q3,java,wayang-machine,JavaJoin[Join customers with orders],139,1309
+Q3,java,wayang-machine,JavaTextFileSource[Read line items],1243,1373
+Q3,java,wayang-machine,JavaMap[Project customer-order join product],30,2474
+Q3,java,wayang-machine,JavaReduceBy[Aggregate revenue],404,9219
+Q3,java,wayang-machine,JavaMap[Parse line items],374,3315
+Q3,java,wayang-machine,JavaLocalCallbackSink[collect()],3,15
+Q3,java,wayang-machine,JavaTextFileSource[Read customers],33,37
+Q3,java,wayang-machine,JavaMap[Project customers],4,22
+Q3,java,wayang-machine,JavaFilter[Filter line items],199,3267
+Q3,java,wayang-machine,JavaJoin[Join CO with line items],689,7583
+Q3,java,wayang-machine,JavaMap[Project line items],40,3315
+Q3,java,wayang-machine,JavaFilter[Filter orders],51,814
+Q3,java,wayang-machine,JavaMap[Parse customers],12,84
+Q3,java,wayang-machine,JavaMap[Project CO-line-item join product],114,9943
+Q3,java,wayang-machine,JavaFilter[Filter customers],7,53
+Q3,java,learned-local,JavaMap[Parse orders],8,8
+Q3,java,learned-local,JavaMap[Project orders],6,6
+Q3,java,learned-local,JavaTextFileSource[Read orders],222,222
+Q3,java,learned-local,JavaJoin[Join customers with orders],185,185
+Q3,java,learned-local,JavaTextFileSource[Read line items],965,965
+Q3,java,learned-local,JavaMap[Project customer-order join product],19,19
+Q3,java,learned-local,JavaReduceBy[Aggregate revenue],489,489
+Q3,java,learned-local,JavaMap[Parse line items],31,31
+Q3,java,learned-local,JavaLocalCallbackSink[collect()],3,15
+Q3,java,learned-local,JavaTextFileSource[Read customers],38,38
+Q3,java,learned-local,JavaMap[Project customers],1,1
+Q3,java,learned-local,JavaFilter[Filter line items],13,13
+Q3,java,learned-local,JavaJoin[Join CO with line items],924,924
+Q3,java,learned-local,JavaMap[Project line items],25,25
+Q3,java,learned-local,JavaFilter[Filter orders],4,4
+Q3,java,learned-local,JavaMap[Parse customers],1,1
+Q3,java,learned-local,JavaMap[Project CO-line-item join product],74,74
+Q3,java,learned-local,JavaFilter[Filter customers],1,1
+Q3,java,kaggle,JavaMap[Parse orders],9,9
+Q3,java,kaggle,JavaMap[Project orders],5,5
+Q3,java,kaggle,JavaTextFileSource[Read orders],311,343
+Q3,java,kaggle,JavaJoin[Join customers with orders],159,159
+Q3,java,kaggle,JavaTextFileSource[Read line items],1243,1373
+Q3,java,kaggle,JavaMap[Project customer-order join product],14,14
+Q3,java,kaggle,JavaReduceBy[Aggregate revenue],539,539
+Q3,java,kaggle,JavaMap[Parse line items],31,31
+Q3,java,kaggle,JavaLocalCallbackSink[collect()],3,15
+Q3,java,kaggle,JavaTextFileSource[Read customers],33,37
+Q3,java,kaggle,JavaMap[Project customers],1,1
+Q3,java,kaggle,JavaFilter[Filter line items],24,24
+Q3,java,kaggle,JavaJoin[Join CO with line items],2928,2928
+Q3,java,kaggle,JavaMap[Project line items],18,18
+Q3,java,kaggle,JavaFilter[Filter orders],6,6
+Q3,java,kaggle,JavaMap[Parse customers],1,1
+Q3,java,kaggle,JavaMap[Project CO-line-item join product],52,52
+Q3,java,kaggle,JavaFilter[Filter customers],1,1
+Q3,java,kaggle-uncalibrated,JavaMap[Parse orders],16,16
+Q3,java,kaggle-uncalibrated,JavaMap[Project orders],10,10
+Q3,java,kaggle-uncalibrated,JavaTextFileSource[Read orders],311,343
+Q3,java,kaggle-uncalibrated,JavaJoin[Join customers with orders],303,303
+Q3,java,kaggle-uncalibrated,JavaTextFileSource[Read line items],1243,1373
+Q3,java,kaggle-uncalibrated,JavaMap[Project customer-order join product],27,27
+Q3,java,kaggle-uncalibrated,JavaReduceBy[Aggregate revenue],1029,1029
+Q3,java,kaggle-uncalibrated,JavaMap[Parse line items],59,59
+Q3,java,kaggle-uncalibrated,JavaLocalCallbackSink[collect()],3,15
+Q3,java,kaggle-uncalibrated,JavaTextFileSource[Read customers],33,37
+Q3,java,kaggle-uncalibrated,JavaMap[Project customers],1,1
+Q3,java,kaggle-uncalibrated,JavaFilter[Filter line items],45,45
+Q3,java,kaggle-uncalibrated,JavaJoin[Join CO with line items],5586,5586
+Q3,java,kaggle-uncalibrated,JavaMap[Project line items],35,35
+Q3,java,kaggle-uncalibrated,JavaFilter[Filter orders],11,11
+Q3,java,kaggle-uncalibrated,JavaMap[Parse customers],2,2
+Q3,java,kaggle-uncalibrated,JavaMap[Project CO-line-item join product],100,100
+Q3,java,kaggle-uncalibrated,JavaFilter[Filter customers],1,1
+Q3,spark,wayang-default,SparkFilter[Filter orders],170,762
+Q3,spark,wayang-default,SparkJoin[Join customers with orders],299,3070
+Q3,spark,wayang-default,SparkMap[Parse customers],87,278
+Q3,spark,wayang-default,SparkTextFileSource[Read customers],84,87
+Q3,spark,wayang-default,SparkLocalCallbackSink[collect()],189,2026
+Q3,spark,wayang-default,SparkMap[Project CO-line-item join product],293,9677
+Q3,spark,wayang-default,SparkJoin[Join CO with line items],899,9911
+Q3,spark,wayang-default,SparkTextFileSource[Read line items],552,609
+Q3,spark,wayang-default,SparkMap[Parse line items],975,3227
+Q3,spark,wayang-default,SparkReduceBy[Aggregate revenue],595,10092
+Q3,spark,wayang-default,SparkMap[Project customer-order join product],77,2480
+Q3,spark,wayang-default,SparkMap[Parse orders],250,822
+Q3,spark,wayang-default,SparkMap[Project orders],40,1265
+Q3,spark,wayang-default,SparkMap[Project customers],48,143
+Q3,spark,wayang-default,SparkFilter[Filter line items],661,2988
+Q3,spark,wayang-default,SparkMap[Project line items],100,3251
+Q3,spark,wayang-default,SparkTextFileSource[Read orders],150,164
+Q3,spark,wayang-default,SparkFilter[Filter customers],63,181
+Q3,spark,wayang-machine,SparkFilter[Filter orders],21,87
+Q3,spark,wayang-machine,SparkJoin[Join customers with orders],40,353
+Q3,spark,wayang-machine,SparkMap[Parse customers],15,36
+Q3,spark,wayang-machine,SparkTextFileSource[Read customers],15,15
+Q3,spark,wayang-machine,SparkLocalCallbackSink[collect()],27,234
+Q3,spark,wayang-machine,SparkMap[Project CO-line-item join product],35,1091
+Q3,spark,wayang-machine,SparkJoin[Join CO with line items],126,1348
+Q3,spark,wayang-machine,SparkTextFileSource[Read line items],64,71
+Q3,spark,wayang-machine,SparkMap[Parse line items],112,365
+Q3,spark,wayang-machine,SparkReduceBy[Aggregate revenue],75,1185
+Q3,spark,wayang-machine,SparkMap[Project customer-order join product],10,281
+Q3,spark,wayang-machine,SparkMap[Parse orders],31,94
+Q3,spark,wayang-machine,SparkMap[Project orders],7,144
+Q3,spark,wayang-machine,SparkMap[Project customers],15,21
+Q3,spark,wayang-machine,SparkFilter[Filter line items],76,338
+Q3,spark,wayang-machine,SparkMap[Project line items],13,368
+Q3,spark,wayang-machine,SparkTextFileSource[Read orders],19,20
+Q3,spark,wayang-machine,SparkFilter[Filter customers],11,25
+Q3,spark,learned-local,SparkFilter[Filter orders],2,2
+Q3,spark,learned-local,SparkJoin[Join customers with orders],464,464
+Q3,spark,learned-local,SparkMap[Parse customers],1,1
+Q3,spark,learned-local,SparkTextFileSource[Read customers],14,14
+Q3,spark,learned-local,SparkLocalCallbackSink[collect()],27,234
+Q3,spark,learned-local,SparkMap[Project CO-line-item join product],95,95
+Q3,spark,learned-local,SparkJoin[Join CO with line items],2305,2305
+Q3,spark,learned-local,SparkTextFileSource[Read line items],56,56
+Q3,spark,learned-local,SparkMap[Parse line items],43,43
+Q3,spark,learned-local,SparkReduceBy[Aggregate revenue],1938,1938
+Q3,spark,learned-local,SparkMap[Project customer-order join product],24,24
+Q3,spark,learned-local,SparkMap[Parse orders],11,11
+Q3,spark,learned-local,SparkMap[Project orders],8,8
+Q3,spark,learned-local,SparkMap[Project customers],1,1
+Q3,spark,learned-local,SparkFilter[Filter line items],9,9
+Q3,spark,learned-local,SparkMap[Project line items],32,32
+Q3,spark,learned-local,SparkTextFileSource[Read orders],14,14
+Q3,spark,learned-local,SparkFilter[Filter customers],1,1
+Q3,spark,kaggle,SparkFilter[Filter orders],3,3
+Q3,spark,kaggle,SparkJoin[Join customers with orders],419,419
+Q3,spark,kaggle,SparkMap[Parse customers],4,4
+Q3,spark,kaggle,SparkTextFileSource[Read customers],15,15
+Q3,spark,kaggle,SparkLocalCallbackSink[collect()],27,234
+Q3,spark,kaggle,SparkMap[Project CO-line-item join product],21,21
+Q3,spark,kaggle,SparkJoin[Join CO with line items],2180,2180
+Q3,spark,kaggle,SparkTextFileSource[Read line items],64,71
+Q3,spark,kaggle,SparkMap[Parse line items],15,15
+Q3,spark,kaggle,SparkReduceBy[Aggregate revenue],253,253
+Q3,spark,kaggle,SparkMap[Project customer-order join product],10,10
+Q3,spark,kaggle,SparkMap[Parse orders],9,9
+Q3,spark,kaggle,SparkMap[Project orders],7,7
+Q3,spark,kaggle,SparkMap[Project customers],1,1
+Q3,spark,kaggle,SparkFilter[Filter line items],5,5
+Q3,spark,kaggle,SparkMap[Project line items],11,11
+Q3,spark,kaggle,SparkTextFileSource[Read orders],19,20
+Q3,spark,kaggle,SparkFilter[Filter customers],1,1
+Q3,spark,kaggle-uncalibrated,SparkFilter[Filter orders],8,8
+Q3,spark,kaggle-uncalibrated,SparkJoin[Join customers with orders],1281,1281
+Q3,spark,kaggle-uncalibrated,SparkMap[Parse customers],12,12
+Q3,spark,kaggle-uncalibrated,SparkTextFileSource[Read customers],15,15
+Q3,spark,kaggle-uncalibrated,SparkLocalCallbackSink[collect()],27,234
+Q3,spark,kaggle-uncalibrated,SparkMap[Project CO-line-item join product],63,63
+Q3,spark,kaggle-uncalibrated,SparkJoin[Join CO with line items],6672,6672
+Q3,spark,kaggle-uncalibrated,SparkTextFileSource[Read line items],64,71
+Q3,spark,kaggle-uncalibrated,SparkMap[Parse line items],47,47
+Q3,spark,kaggle-uncalibrated,SparkReduceBy[Aggregate revenue],775,775
+Q3,spark,kaggle-uncalibrated,SparkMap[Project customer-order join product],29,29
+Q3,spark,kaggle-uncalibrated,SparkMap[Parse orders],27,27
+Q3,spark,kaggle-uncalibrated,SparkMap[Project orders],22,22
+Q3,spark,kaggle-uncalibrated,SparkMap[Project customers],4,4
+Q3,spark,kaggle-uncalibrated,SparkFilter[Filter line items],17,17
+Q3,spark,kaggle-uncalibrated,SparkMap[Project line items],34,34
+Q3,spark,kaggle-uncalibrated,SparkTextFileSource[Read orders],19,20
+Q3,spark,kaggle-uncalibrated,SparkFilter[Filter customers],3,3
+Q3,"java,spark",wayang-default,JavaTextFileSource[Read line items],1841,2033
+Q3,"java,spark",wayang-default,JavaLocalCallbackSink[collect()],4,22
+Q3,"java,spark",wayang-default,JavaJoin[Join customers with orders],203,1939
+Q3,"java,spark",wayang-default,JavaTextFileSource[Read customers],49,53
+Q3,"java,spark",wayang-default,JavaMap[Project CO-line-item join product],167,14729
+Q3,"java,spark",wayang-default,JavaTextFileSource[Read orders],459,507
+Q3,"java,spark",wayang-default,JavaMap[Project customers],5,32
+Q3,"java,spark",wayang-default,JavaMap[Parse orders],139,1222
+Q3,"java,spark",wayang-default,JavaMap[Parse customers],16,123
+Q3,"java,spark",wayang-default,JavaMap[Project line items],58,4911
+Q3,"java,spark",wayang-default,JavaMap[Project orders],16,1222
+Q3,"java,spark",wayang-default,JavaJoin[Join CO with line items],1021,11233
+Q3,"java,spark",wayang-default,JavaFilter[Filter customers],10,77
+Q3,"java,spark",wayang-default,JavaFilter[Filter orders],75,1204
+Q3,"java,spark",wayang-default,JavaMap[Project customer-order join product],44,3664
+Q3,"java,spark",wayang-default,JavaFilter[Filter line items],294,4839
+Q3,"java,spark",wayang-default,JavaMap[Parse line items],554,4911
+Q3,"java,spark",wayang-default,JavaReduceBy[Aggregate revenue],596,13656
+Q3,"java,spark",wayang-machine,SparkFilter[Filter orders],21,87
+Q3,"java,spark",wayang-machine,SparkJoin[Join customers with orders],40,353
+Q3,"java,spark",wayang-machine,SparkMap[Project line items],13,368
+Q3,"java,spark",wayang-machine,JavaLocalCallbackSink[collect()],3,15
+Q3,"java,spark",wayang-machine,SparkMap[Parse customers],15,36
+Q3,"java,spark",wayang-machine,SparkTextFileSource[Read line items],64,71
+Q3,"java,spark",wayang-machine,SparkMap[Project customers],15,21
+Q3,"java,spark",wayang-machine,SparkMap[Project customer-order join product],10,281
+Q3,"java,spark",wayang-machine,SparkFilter[Filter customers],11,25
+Q3,"java,spark",wayang-machine,SparkMap[Parse line items],112,365
+Q3,"java,spark",wayang-machine,SparkMap[Project orders],7,144
+Q3,"java,spark",wayang-machine,SparkFilter[Filter line items],76,338
+Q3,"java,spark",wayang-machine,SparkJoin[Join CO with line items],126,1348
+Q3,"java,spark",wayang-machine,SparkTextFileSource[Read customers],15,15
+Q3,"java,spark",wayang-machine,SparkMap[Project CO-line-item join product],35,1091
+Q3,"java,spark",wayang-machine,SparkReduceBy[Aggregate revenue],75,1185
+Q3,"java,spark",wayang-machine,SparkMap[Parse orders],31,94
+Q3,"java,spark",wayang-machine,SparkTextFileSource[Read orders],19,20
+Q3,"java,spark",wayang-machine,SparkCollect[convert out@SparkReduceBy[Aggregate revenue]],7,13
+Q3,"java,spark",learned-local,JavaTextFileSource[Read line items],965,965
+Q3,"java,spark",learned-local,JavaLocalCallbackSink[collect()],3,15
+Q3,"java,spark",learned-local,JavaJoin[Join customers with orders],185,185
+Q3,"java,spark",learned-local,JavaTextFileSource[Read customers],38,38
+Q3,"java,spark",learned-local,JavaMap[Project CO-line-item join product],74,74
+Q3,"java,spark",learned-local,JavaTextFileSource[Read orders],222,222
+Q3,"java,spark",learned-local,JavaMap[Project customers],1,1
+Q3,"java,spark",learned-local,JavaMap[Parse orders],8,8
+Q3,"java,spark",learned-local,JavaMap[Parse customers],1,1
+Q3,"java,spark",learned-local,JavaMap[Project line items],25,25
+Q3,"java,spark",learned-local,JavaMap[Project orders],6,6
+Q3,"java,spark",learned-local,JavaJoin[Join CO with line items],924,924
+Q3,"java,spark",learned-local,JavaFilter[Filter customers],1,1
+Q3,"java,spark",learned-local,JavaFilter[Filter orders],4,4
+Q3,"java,spark",learned-local,JavaMap[Project customer-order join product],19,19
+Q3,"java,spark",learned-local,JavaFilter[Filter line items],13,13
+Q3,"java,spark",learned-local,JavaMap[Parse line items],31,31
+Q3,"java,spark",learned-local,JavaReduceBy[Aggregate revenue],489,489
+Q3,"java,spark",kaggle,SparkFilter[Filter orders],3,3
+Q3,"java,spark",kaggle,SparkMap[Project line items],11,11
+Q3,"java,spark",kaggle,JavaLocalCallbackSink[collect()],3,15
+Q3,"java,spark",kaggle,JavaJoin[Join customers with orders],159,159
+Q3,"java,spark",kaggle,SparkTextFileSource[Read line items],64,71
+Q3,"java,spark",kaggle,SparkMap[Project customer-order join product],10,10
+Q3,"java,spark",kaggle,JavaMap[Project customers],1,1
+Q3,"java,spark",kaggle,SparkMap[Parse line items],15,15
+Q3,"java,spark",kaggle,JavaMap[Parse customers],1,1
+Q3,"java,spark",kaggle,SparkFilter[Filter line items],5,5
+Q3,"java,spark",kaggle,SparkJoin[Join CO with line items],2180,2180
+Q3,"java,spark",kaggle,SparkTextFileSource[Read customers],15,15
+Q3,"java,spark",kaggle,JavaMap[Project orders],5,5
+Q3,"java,spark",kaggle,SparkMap[Project CO-line-item join product],21,21
+Q3,"java,spark",kaggle,SparkReduceBy[Aggregate revenue],253,253
+Q3,"java,spark",kaggle,SparkMap[Parse orders],9,9
+Q3,"java,spark",kaggle,JavaFilter[Filter customers],1,1
+Q3,"java,spark",kaggle,SparkTextFileSource[Read orders],19,20
+Q3,"java,spark",kaggle,SparkCollect[convert out@SparkReduceBy[Aggregate revenue]],7,13
+Q3,"java,spark",kaggle,SparkCollect[convert out@SparkFilter[Filter orders]],8,12
+Q3,"java,spark",kaggle,SparkCollect[convert output@SparkTextFileSource[Read customers]],9,9
+Q3,"java,spark",kaggle,JavaCollect[convert out@JavaJoin[Join customers with orders]],4,32
+Q3,"java,spark",kaggle,SparkCollectionSource[convert out@JavaJoin[Join customers with orders]],5,43
+Q3,"java,spark",kaggle-uncalibrated,SparkMap[Project line items],34,34
+Q3,"java,spark",kaggle-uncalibrated,JavaLocalCallbackSink[collect()],3,15
+Q3,"java,spark",kaggle-uncalibrated,JavaJoin[Join customers with orders],303,303
+Q3,"java,spark",kaggle-uncalibrated,SparkTextFileSource[Read line items],64,71
+Q3,"java,spark",kaggle-uncalibrated,JavaMap[Project customers],1,1
+Q3,"java,spark",kaggle-uncalibrated,JavaMap[Parse orders],16,16
+Q3,"java,spark",kaggle-uncalibrated,SparkMap[Parse line items],47,47
+Q3,"java,spark",kaggle-uncalibrated,JavaMap[Parse customers],2,2
+Q3,"java,spark",kaggle-uncalibrated,SparkFilter[Filter line items],17,17
+Q3,"java,spark",kaggle-uncalibrated,SparkTextFileSource[Read customers],15,15
+Q3,"java,spark",kaggle-uncalibrated,JavaMap[Project orders],10,10
+Q3,"java,spark",kaggle-uncalibrated,JavaJoin[Join CO with line items],5586,5586
+Q3,"java,spark",kaggle-uncalibrated,SparkMap[Project CO-line-item join product],63,63
+Q3,"java,spark",kaggle-uncalibrated,SparkReduceBy[Aggregate revenue],775,775
+Q3,"java,spark",kaggle-uncalibrated,JavaFilter[Filter customers],1,1
+Q3,"java,spark",kaggle-uncalibrated,SparkTextFileSource[Read orders],19,20
+Q3,"java,spark",kaggle-uncalibrated,JavaFilter[Filter orders],11,11
+Q3,"java,spark",kaggle-uncalibrated,JavaMap[Project customer-order join product],27,27
+Q3,"java,spark",kaggle-uncalibrated,SparkCollect[convert out@SparkReduceBy[Aggregate revenue]],7,13
+Q3,"java,spark",kaggle-uncalibrated,SparkCollect[convert output@SparkTextFileSource[Read orders]],10,10
+Q3,"java,spark",kaggle-uncalibrated,SparkCollect[convert output@SparkTextFileSource[Read customers]],9,9
+Q3,"java,spark",kaggle-uncalibrated,SparkCollect[convert out@SparkMap[Project line items]],8,20
+Q3,"java,spark",kaggle-uncalibrated,JavaCollect[convert out@JavaJoin[Join CO with line items]],13,123
+Q3,"java,spark",kaggle-uncalibrated,SparkCollectionSource[convert out@JavaJoin[Join CO with line items]],16,163

@@ -1,0 +1,120 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@907f2b7]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@435ce306]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@907f2b7]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  TwoLayerTimeModel - Two-layer java model: max relative error vs Python on 64 reference rows: 8.159905931693329E-7; machine factor 0.5242810813252899
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/kaggle-java/model.json (wayang-two-layer/1)
+INFO  TwoLayerTimeModel - Two-layer spark model: max relative error vs Python on 64 reference rows: 8.648386870264107E-7; machine factor 0.32672170265060324
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/kaggle-spark-combined/model.json (wayang-two-layer/1)
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark], Platform[Java Streams]], (0:00:04.200 .. 0:00:04.296, p=0.23%), costs=(4,200.00..4,296.00 ~ 0.2%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter orders]: (0:00:00.003 .. 0:00:00.003, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project line items]: (0:00:00.011 .. 0:00:00.011, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.003 .. 0:00:00.015, p=9.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join customers with orders]: (0:00:00.159 .. 0:00:00.159, p=3.44%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read line items]: (0:00:00.064 .. 0:00:00.071, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project customer-order join product]: (0:00:00.010 .. 0:00:00.010, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customers]: (0:00:00.001 .. 0:00:00.001, p=17.69%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse line items]: (0:00:00.015 .. 0:00:00.015, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse customers]: (0:00:00.001 .. 0:00:00.001, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter line items]: (0:00:00.005 .. 0:00:00.005, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of SparkJoin[Join CO with line items]: (0:00:02.180 .. 0:00:02.180, p=0.78%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read customers]: (0:00:00.015 .. 0:00:00.015, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project orders]: (0:00:00.005 .. 0:00:00.005, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project CO-line-item join product]: (0:00:00.021 .. 0:00:00.021, p=0.91%)
+DEBUG PlanImplementation - Estimated execution time of SparkReduceBy[Aggregate revenue]: (0:00:00.253 .. 0:00:00.253, p=0.23%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse orders]: (0:00:00.009 .. 0:00:00.009, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter customers]: (0:00:00.001 .. 0:00:00.001, p=17.87%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read orders]: (0:00:00.019 .. 0:00:00.020, p=85.50%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - Estimated execution time of SparkCollect[convert out@SparkReduceBy[Aggregate revenue]]: (0:00:00.007 .. 0:00:00.013, p=1.03%)
+DEBUG PlanImplementation - Estimated execution time of SparkCollect[convert out@SparkFilter[Filter orders]]: (0:00:00.008 .. 0:00:00.012, p=65.79%)
+DEBUG PlanImplementation - Estimated execution time of SparkCollect[convert output@SparkTextFileSource[Read customers]]: (0:00:00.009 .. 0:00:00.009, p=81.23%)
+DEBUG PlanImplementation - Estimated execution time of JavaCollect[convert out@JavaJoin[Join customers with orders]]: (0:00:00.004 .. 0:00:00.032, p=16.45%)
+DEBUG PlanImplementation - Estimated execution time of SparkCollectionSource[convert out@JavaJoin[Join customers with orders]]: (0:00:00.005 .. 0:00:00.043, p=38.48%)
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - Current execution plan:
+>>> ExecutionStage[T[SparkTextFileSource[Read line items]]]:
+>     SparkTextFileSource[Read line items] => RddChannel => SparkMap[Parse line items]
+>     SparkMap[Parse line items] => RddChannel => SparkFilter[Filter line items]
+>     SparkFilter[Filter line items] => RddChannel => SparkMap[Project line items]
+> Out SparkMap[Project line items] => RddChannel
+
+>>> ExecutionStage[T[SparkTextFileSource[Read orders]]]:
+>     SparkTextFileSource[Read orders] => RddChannel => SparkMap[Parse orders]
+>     SparkMap[Parse orders] => RddChannel => SparkFilter[Filter orders]
+>     SparkFilter[Filter orders] => RddChannel => SparkCollect[convert out@SparkFilter[Filter orders]]
+> Out SparkCollect[convert out@SparkFilter[Filter orders]] => CollectionChannel
+
+>>> ExecutionStage[T[SparkTextFileSource[Read customers]]]:
+>     SparkTextFileSource[Read customers] => RddChannel => SparkCollect[convert output@SparkTextFileSource[Read customers]]
+> Out SparkCollect[convert output@SparkTextFileSource[Read customers]] => CollectionChannel
+
+>>> ExecutionStage[T[SparkCollectionSource[convert out@JavaJoin[Join customers with orders]]]]:
+> In  CollectionChannel => SparkCollectionSource[convert out@JavaJoin[Join customers with orders]]
+>     SparkCollectionSource[convert out@JavaJoin[Join customers with orders]] => RddChannel => SparkMap[Project customer-order join product]
+>     SparkMap[Project customer-order join product] => RddChannel => SparkJoin[Join CO with line items]
+>     SparkJoin[Join CO with line items] => RddChannel => SparkMap[Project CO-line-item join product]
+>     SparkMap[Project CO-line-item join product] => RddChannel => SparkReduceBy[Aggregate revenue]
+>     SparkReduceBy[Aggregate revenue] => RddChannel => SparkCollect[convert out@SparkReduceBy[Aggregate revenue]]
+> Out SparkCollect[convert out@SparkReduceBy[Aggregate revenue]] => CollectionChannel
+
+>>> ExecutionStage[T[JavaMap[Project orders]]]:
+> In  CollectionChannel => JavaMap[Project orders]
+> Out JavaMap[Project orders] => StreamChannel
+
+>>> ExecutionStage[T[JavaMap[Parse customers]]]:
+> In  CollectionChannel => JavaMap[Parse customers]
+>     JavaMap[Parse customers] => StreamChannel => JavaFilter[Filter customers]
+>     JavaFilter[Filter customers] => StreamChannel => JavaMap[Project customers]
+> Out JavaMap[Project customers] => StreamChannel
+
+>>> ExecutionStage[T[JavaLocalCallbackSink[collect()]]]:
+> In  CollectionChannel => JavaLocalCallbackSink[collect()]
+
+>>> ExecutionStage[T[JavaJoin[Join customers with orders]]]:
+> In  StreamChannel => JavaJoin[Join customers with orders]
+> In  StreamChannel => JavaJoin[Join customers with orders]
+>     JavaJoin[Join customers with orders] => StreamChannel => JavaCollect[convert out@JavaJoin[Join customers with orders]]
+> Out JavaCollect[convert out@JavaJoin[Join customers with orders]] => CollectionChannel
+
+
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.682
+  * Prepare                               - 0:00:00.082
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.078
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.483
+    * Create OptimizationContext          - 0:00:00.003
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.480
+      * Estimate source cardinalities     - 0:00:00.037
+  * Create Initial Execution Plan         - 0:00:00.112
+    * Enumerate                           - 0:00:00.096
+      * Concatenation                     - 0:00:00.060
+        * Channel Conversion              - 0:00:00.032
+      * Prune                             - 0:00:00.030
+    * Pick Best Plan                      - 0:00:00.003
+    * Split Stages                        - 0:00:00.006
+* Execution                               - 0:00:06.063
+  * Execution 0                           - 0:00:06.063
+    * Execute                             - 0:00:06.061
+* Post-processing                         - 0:00:00.056
+  * Release Resources                     - 0:00:00.056
+Query3Result(1362308,4787.51,728246,0)
+Query3Result(1402247,59835.320999999996,728268,0)
+Query3Result(3301766,33066.708,728261,0)
+Query3Result(974948,51891.3276,728219,0)
+Query3Result(4314944,6760.512000000001,728185,0)
+Query3Result(3096736,3430.427,728217,0)
+Query3Result(4292516,39369.537000000004,728193,0)
+Query3Result(288486,24152.296,728211,0)
+Query3Result(2088544,35177.5116,728207,0)
+Query3Result(2725185,17048.467800000002,728251,0)
+...and 11,610 more.

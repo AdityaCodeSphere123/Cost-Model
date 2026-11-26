@@ -1,0 +1,53 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@3b809711]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@3b0f7d9d]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@3b809711]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:03.760 .. 0:00:44.818, p=0.23%), costs=(3,760.00..44,818.00 ~ 0.2%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse orders]: (0:00:00.095 .. 0:00:00.826, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project orders]: (0:00:00.012 .. 0:00:00.826, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read orders]: (0:00:00.311 .. 0:00:00.343, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join customers with orders]: (0:00:00.139 .. 0:00:01.309, p=3.44%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read line items]: (0:00:01.243 .. 0:00:01.373, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customer-order join product]: (0:00:00.030 .. 0:00:02.474, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate revenue]: (0:00:00.404 .. 0:00:09.219, p=0.23%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse line items]: (0:00:00.374 .. 0:00:03.315, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.003 .. 0:00:00.015, p=9.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read customers]: (0:00:00.033 .. 0:00:00.037, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customers]: (0:00:00.004 .. 0:00:00.022, p=17.69%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter line items]: (0:00:00.199 .. 0:00:03.267, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join CO with line items]: (0:00:00.689 .. 0:00:07.583, p=0.78%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project line items]: (0:00:00.040 .. 0:00:03.315, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter orders]: (0:00:00.051 .. 0:00:00.814, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse customers]: (0:00:00.012 .. 0:00:00.084, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project CO-line-item join product]: (0:00:00.114 .. 0:00:09.943, p=0.91%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter customers]: (0:00:00.007 .. 0:00:00.053, p=17.87%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.239
+  * Prepare                               - 0:00:00.074
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.070
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.126
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.122
+      * Estimate source cardinalities     - 0:00:00.023
+  * Create Initial Execution Plan         - 0:00:00.036
+    * Enumerate                           - 0:00:00.013
+      * Concatenation                     - 0:00:00.007
+        * Channel Conversion              - 0:00:00.003
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.010
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000

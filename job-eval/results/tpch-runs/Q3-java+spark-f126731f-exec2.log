@@ -1,0 +1,89 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@907f2b7]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@435ce306]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@907f2b7]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:05.551 .. 0:01:06.377, p=0.23%), costs=(5,551.00..66,377.00 ~ 0.2%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read line items]: (0:00:01.841 .. 0:00:02.033, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.004 .. 0:00:00.022, p=9.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join customers with orders]: (0:00:00.203 .. 0:00:01.939, p=3.44%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read customers]: (0:00:00.049 .. 0:00:00.053, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project CO-line-item join product]: (0:00:00.167 .. 0:00:14.729, p=0.91%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read orders]: (0:00:00.459 .. 0:00:00.507, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customers]: (0:00:00.005 .. 0:00:00.032, p=17.69%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse orders]: (0:00:00.139 .. 0:00:01.222, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse customers]: (0:00:00.016 .. 0:00:00.123, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project line items]: (0:00:00.058 .. 0:00:04.911, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project orders]: (0:00:00.016 .. 0:00:01.222, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join CO with line items]: (0:00:01.021 .. 0:00:11.233, p=0.78%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter customers]: (0:00:00.010 .. 0:00:00.077, p=17.87%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter orders]: (0:00:00.075 .. 0:00:01.204, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customer-order join product]: (0:00:00.044 .. 0:00:03.664, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter line items]: (0:00:00.294 .. 0:00:04.839, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse line items]: (0:00:00.554 .. 0:00:04.911, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate revenue]: (0:00:00.596 .. 0:00:13.656, p=0.23%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - Current execution plan:
+>>> ExecutionStage[T[JavaTextFileSource[Read orders]], T[JavaTextFileSource[Read customers]], T[JavaTextFileSource[Read line items]]]:
+>     JavaTextFileSource[Read orders] => StreamChannel => JavaMap[Parse orders]
+>     JavaMap[Parse orders] => StreamChannel => JavaFilter[Filter orders]
+>     JavaFilter[Filter orders] => StreamChannel => JavaMap[Project orders]
+>     JavaMap[Project orders] => StreamChannel => JavaJoin[Join customers with orders]
+>     JavaJoin[Join customers with orders] => StreamChannel => JavaMap[Project customer-order join product]
+>     JavaMap[Project customer-order join product] => StreamChannel => JavaJoin[Join CO with line items]
+>     JavaJoin[Join CO with line items] => StreamChannel => JavaMap[Project CO-line-item join product]
+>     JavaMap[Project CO-line-item join product] => StreamChannel => JavaReduceBy[Aggregate revenue]
+> Out JavaReduceBy[Aggregate revenue] => CollectionChannel
+>     JavaTextFileSource[Read customers] => StreamChannel => JavaMap[Parse customers]
+>     JavaMap[Parse customers] => StreamChannel => JavaFilter[Filter customers]
+>     JavaFilter[Filter customers] => StreamChannel => JavaMap[Project customers]
+>     JavaMap[Project customers] => StreamChannel => JavaJoin[Join customers with orders]
+>     JavaTextFileSource[Read line items] => StreamChannel => JavaMap[Parse line items]
+>     JavaMap[Parse line items] => StreamChannel => JavaFilter[Filter line items]
+>     JavaFilter[Filter line items] => StreamChannel => JavaMap[Project line items]
+>     JavaMap[Project line items] => StreamChannel => JavaJoin[Join CO with line items]
+
+>>> ExecutionStage[T[JavaLocalCallbackSink[collect()]]]:
+> In  CollectionChannel => JavaLocalCallbackSink[collect()]
+
+
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.335
+  * Prepare                               - 0:00:00.082
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.079
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.140
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.136
+      * Estimate source cardinalities     - 0:00:00.029
+  * Create Initial Execution Plan         - 0:00:00.110
+    * Enumerate                           - 0:00:00.092
+      * Concatenation                     - 0:00:00.064
+        * Channel Conversion              - 0:00:00.037
+      * Prune                             - 0:00:00.020
+    * Pick Best Plan                      - 0:00:00.007
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:07.156
+  * Execution 0                           - 0:00:07.156
+    * Execute                             - 0:00:07.155
+* Post-processing                         - 0:00:00.001
+  * Release Resources                     - 0:00:00.001
+Query3Result(5825025,12495.581999999999,728276,0)
+Query3Result(1973990,49319.239199999996,728231,0)
+Query3Result(5939301,12511.356,728189,0)
+Query3Result(5329221,63623.0048,728239,0)
+Query3Result(2802630,79222.3525,728188,0)
+Query3Result(2573153,4321.1664,728267,0)
+Query3Result(1919462,36900.234,728254,0)
+Query3Result(2677248,35677.25,728278,0)
+Query3Result(3382532,53203.04,728248,0)
+Query3Result(2674023,18901.094399999998,728176,0)
+...and 11,610 more.

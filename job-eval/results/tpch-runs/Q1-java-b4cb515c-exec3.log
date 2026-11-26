@@ -1,0 +1,60 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@492fc69e]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@117632cf]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@492fc69e]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:02.941 .. 0:00:21.643, p=3.66%), costs=(2,941.00..21,643.00 ~ 3.7%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.002 .. 0:00:00.008, p=38.48%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Load lineitem]: (0:00:01.831 .. 0:00:02.023, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Finalize aggregation]: (0:00:00.008 .. 0:00:00.491, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse lineitem]: (0:00:00.551 .. 0:00:04.887, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project attributes]: (0:00:00.057 .. 0:00:04.887, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter by shipdate]: (0:00:00.292 .. 0:00:04.816, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate]: (0:00:00.200 .. 0:00:04.531, p=3.66%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - Current execution plan:
+>>> ExecutionStage[T[JavaTextFileSource[Load lineitem]]]:
+>     JavaTextFileSource[Load lineitem] => StreamChannel => JavaMap[Parse lineitem]
+>     JavaMap[Parse lineitem] => StreamChannel => JavaFilter[Filter by shipdate]
+>     JavaFilter[Filter by shipdate] => StreamChannel => JavaMap[Project attributes]
+>     JavaMap[Project attributes] => StreamChannel => JavaReduceBy[Aggregate]
+> Out JavaReduceBy[Aggregate] => CollectionChannel
+
+>>> ExecutionStage[T[JavaMap[Finalize aggregation]]]:
+> In  CollectionChannel => JavaMap[Finalize aggregation]
+>     JavaMap[Finalize aggregation] => StreamChannel => JavaLocalCallbackSink[collect()]
+
+
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.216
+  * Prepare                               - 0:00:00.071
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.067
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.112
+    * Create OptimizationContext          - 0:00:00.003
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.109
+      * Estimate source cardinalities     - 0:00:00.104
+  * Create Initial Execution Plan         - 0:00:00.027
+    * Enumerate                           - 0:00:00.010
+      * Concatenation                     - 0:00:00.005
+        * Channel Conversion              - 0:00:00.003
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.009
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:07.311
+  * Execution 0                           - 0:00:07.311
+    * Execute                             - 0:00:07.310
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000
+ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=O, SUM_QTY=7.447604E7, SUM_BASE_PRICE=1.1170172969773557E11, SUM_DISC_PRICE=1.0611823030761223E11, SUM_CHARGE=1.1036704387249208E11, AVG_QTY=25.50222676958499, AVG_PRICE=38249.11798890675, AVG_DISC=0.04999658605362673, COUNT_ORDER=2920374}
+ReturnTuple{L_RETURNFLAG=R, L_LINESTATUS=F, SUM_QTY=3.7719753E7, SUM_BASE_PRICE=5.656804138090447E10, SUM_DISC_PRICE=5.374129268460378E10, SUM_CHARGE=5.588961911982966E10, AVG_QTY=25.50579361269077, AVG_PRICE=38250.85462610268, AVG_DISC=0.050009405829983596, COUNT_ORDER=1478870}
+ReturnTuple{L_RETURNFLAG=A, L_LINESTATUS=F, SUM_QTY=3.7734107E7, SUM_BASE_PRICE=5.65865544007299E10, SUM_DISC_PRICE=5.375825713486514E10, SUM_CHARGE=5.590906522282561E10, AVG_QTY=25.522005853257337, AVG_PRICE=38273.1297346216, AVG_DISC=0.04998529583825443, COUNT_ORDER=1478493}
+ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=F, SUM_QTY=991417.0, SUM_BASE_PRICE=1.4875047103799965E9, SUM_DISC_PRICE=1.413082168054104E9, SUM_CHARGE=1.4696492231943603E9, AVG_QTY=25.516471920522985, AVG_PRICE=38284.467760848216, AVG_DISC=0.05009342667419324, COUNT_ORDER=38854}

@@ -1,0 +1,63 @@
+INFO  Job - Preparing plan...
+INFO  Job - Estimating cardinalities and execution load...
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark]], (0:00:04.731 .. 0:00:25.655, p=5.60%), costs=(4,731.00..25,655.00 ~ 5.6%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of SparkMap[To lower case, add counter]: (0:00:00.015 .. 0:00:03.532, p=11.32%)
+DEBUG PlanImplementation - Estimated execution time of SparkLocalCallbackSink[collect()]: (0:00:00.016 .. 0:00:00.255, p=67.04%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter empty words]: (0:00:00.011 .. 0:00:03.265, p=11.44%)
+DEBUG PlanImplementation - Estimated execution time of SparkFlatMap[Split words]: (0:00:00.051 .. 0:00:10.426, p=14.44%)
+DEBUG PlanImplementation - Estimated execution time of SparkReduceBy[Add counters]: (0:00:00.027 .. 0:00:03.566, p=5.60%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Load file]: (0:00:00.111 .. 0:00:00.111, p=85.50%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - Current execution plan:
+>>> ExecutionStage[T[SparkTextFileSource[Load file]]]:
+>     SparkTextFileSource[Load file] => RddChannel => SparkFlatMap[Split words]
+>     SparkFlatMap[Split words] => RddChannel => SparkFilter[Filter empty words]
+>     SparkFilter[Filter empty words] => RddChannel => SparkMap[To lower case, add counter]
+>     SparkMap[To lower case, add counter] => RddChannel => SparkReduceBy[Add counters]
+>     SparkReduceBy[Add counters] => RddChannel => SparkLocalCallbackSink[collect()]
+
+
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@bc0f53b]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@8d7b252]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@bc0f53b]
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.181
+  * Prepare                               - 0:00:00.030
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.026
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.111
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.107
+      * Estimate source cardinalities     - 0:00:00.101
+  * Create Initial Execution Plan         - 0:00:00.037
+    * Enumerate                           - 0:00:00.010
+      * Concatenation                     - 0:00:00.005
+        * Channel Conversion              - 0:00:00.002
+      * Prune                             - 0:00:00.001
+    * Pick Best Plan                      - 0:00:00.018
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:01.419
+  * Execution 0                           - 0:00:01.419
+    * Execute                             - 0:00:01.417
+* Post-processing                         - 0:00:00.031
+  * Release Resources                     - 0:00:00.031
+Found 708 words:
+95x wayang
+85x the
+64x apache
+46x java
+39x https
+38x org
+34x and
+29x you
+24x spark
+24x license
+698 more...

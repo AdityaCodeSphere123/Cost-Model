@@ -1,0 +1,42 @@
+Spark start-up on this machine: 1392 ms (tiny job: java 27 ms, spark 1419 ms)
+Q1 java       wayang-default  plan b4cb515c on Java Streams: estimate 7978 ms
+Q1 java       wayang-machine  plan b4cb515c on Java Streams: estimate 5392 ms
+Q1 java       learned-local   plan b4cb515c on Java Streams: estimate 1440 ms
+Q1 java       kaggle          plan b4cb515c on Java Streams: estimate 1540 ms
+Q1 java       kaggle-uncalibrated plan b4cb515c on Java Streams: estimate 1754 ms
+Q1 spark      wayang-default  plan bc5a9773 on Apache Spark: estimate 12031 ms
+Q1 spark      wayang-machine  plan bc5a9773 on Apache Spark: estimate 2340 ms
+Q1 spark      learned-local   plan bc5a9773 on Apache Spark: estimate 2306 ms
+Q1 spark      kaggle          plan bc5a9773 on Apache Spark: estimate 1729 ms
+Q1 spark      kaggle-uncalibrated plan bc5a9773 on Apache Spark: estimate 2103 ms
+Q1 java,spark wayang-default  plan b4cb515c on Java Streams: estimate 7978 ms
+Q1 java,spark wayang-machine  plan 96631a25 on Apache Spark+Java Streams: estimate 2279 ms
+Q1 java,spark learned-local   plan b4cb515c on Java Streams: estimate 1440 ms
+Q1 java,spark kaggle          plan b4cb515c on Java Streams: estimate 1540 ms
+Q1 java,spark kaggle-uncalibrated plan b4cb515c on Java Streams: estimate 1754 ms
+Q3 java       wayang-default  plan f126731f on Java Streams: estimate 19195 ms
+Q3 java       wayang-machine  plan f126731f on Java Streams: estimate 12981 ms
+Q3 java       learned-local   plan f126731f on Java Streams: estimate 3015 ms
+Q3 java       kaggle          plan f126731f on Java Streams: estimate 5466 ms
+Q3 java       kaggle-uncalibrated plan f126731f on Java Streams: estimate 8904 ms
+Q3 spark      wayang-default  plan 3993223a on Apache Spark: estimate 23603 ms
+Q3 spark      wayang-machine  plan 3993223a on Apache Spark: estimate 3964 ms
+Q3 spark      learned-local   plan 3993223a on Apache Spark: estimate 6540 ms
+Q3 spark      kaggle          plan 3993223a on Apache Spark: estimate 4562 ms
+Q3 spark      kaggle-uncalibrated plan 3993223a on Apache Spark: estimate 10618 ms
+Q3 java,spark wayang-default  plan f126731f on Java Streams: estimate 19195 ms
+Q3 java,spark wayang-machine  plan 781a2bda on Apache Spark+Java Streams: estimate 3893 ms
+Q3 java,spark learned-local   plan f126731f on Java Streams: estimate 3015 ms
+Q3 java,spark kaggle          plan e2d54d1a on Apache Spark+Java Streams: estimate 4248 ms
+Q3 java,spark kaggle-uncalibrated plan 53b72a65 on Apache Spark+Java Streams: estimate 8595 ms
+executed ('Q1', 'java', 'b4cb515c'): [7459, 7306, 7311] ms, 4 rows
+executed ('Q1', 'spark', 'bc5a9773'): [2992, 2866, 3668] ms, 4 rows
+executed ('Q1', 'java,spark', 'b4cb515c'): [7560, 7407, 7298] ms, 4 rows
+executed ('Q1', 'java,spark', '96631a25'): [2832, 2920, 2944] ms, 4 rows
+executed ('Q3', 'java', 'f126731f'): [7385, 7381, 7374] ms, 11620 rows
+executed ('Q3', 'spark', '3993223a'): [4408, 4460, 5122] ms, 11620 rows
+executed ('Q3', 'java,spark', 'f126731f'): [7189, 7156, 7047] ms, 11620 rows
+executed ('Q3', 'java,spark', '781a2bda'): [4677, 4511, 4600] ms, 11620 rows
+executed ('Q3', 'java,spark', 'e2d54d1a'): [5541, 6340, 5351] ms, 11620 rows
+executed ('Q3', 'java,spark', '53b72a65'): [7046, 5920, 6077] ms, 11620 rows
+wrote /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/job-eval/results/tpch_compare.csv, tpch_operators.csv, tpch_machine.txt

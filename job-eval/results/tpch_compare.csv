@@ -1,0 +1,31 @@
+query,platforms_allowed,config,picked_platforms,plan,plan_ops,estimate_ms,estimate_lo_ms,estimate_hi_ms,measured_ms,measured_runs_ms,q_error,over_under,result_rows,model_check
+Q1,java,wayang-default,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,7978,2941,21643,7311,7459 7306 7311,1.091,over,4,
+Q1,java,wayang-machine,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,5392,1989,14615,7311,7459 7306 7311,1.356,under,4,
+Q1,java,learned-local,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,1440,1438,1442,7311,7459 7306 7311,5.077,under,4,2.6538978439014023E-6 on 64 rows
+Q1,java,kaggle,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,1540,1474,1608,7311,7459 7306 7311,4.749,under,4,
+Q1,java,kaggle-uncalibrated,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,1754,1688,1822,7311,7459 7306 7311,4.169,under,4,
+Q1,spark,wayang-default,Apache Spark,bc5a9773,SparkFilter SparkLocalCallbackSink SparkMapx3 SparkReduceBy SparkTextFileSource,12031,7146,20254,2992,2992 2866 3668,4.021,over,4,
+Q1,spark,wayang-machine,Apache Spark,bc5a9773,SparkFilter SparkLocalCallbackSink SparkMapx3 SparkReduceBy SparkTextFileSource,2340,1711,3201,2992,2992 2866 3668,1.278,under,4,
+Q1,spark,learned-local,Apache Spark,bc5a9773,SparkFilter SparkLocalCallbackSink SparkMapx3 SparkReduceBy SparkTextFileSource,2306,2235,2379,2992,2992 2866 3668,1.298,under,4,2.6538978439014023E-6 on 64 rows
+Q1,spark,kaggle,Apache Spark,bc5a9773,SparkFilter SparkLocalCallbackSink SparkMapx3 SparkReduceBy SparkTextFileSource,1729,1656,1806,2992,2992 2866 3668,1.73,under,4,
+Q1,spark,kaggle-uncalibrated,Apache Spark,bc5a9773,SparkFilter SparkLocalCallbackSink SparkMapx3 SparkReduceBy SparkTextFileSource,2103,2029,2179,2992,2992 2866 3668,1.423,under,4,
+Q1,"java,spark",wayang-default,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,7978,2941,21643,7407,7560 7407 7298,1.077,over,4,
+Q1,"java,spark",wayang-machine,Apache Spark+Java Streams,96631a25,JavaLocalCallbackSink SparkCollect SparkFilter SparkMapx3 SparkReduceBy SparkTextFileSource,2279,1701,3054,2920,2832 2920 2944,1.281,under,4,
+Q1,"java,spark",learned-local,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,1440,1438,1442,7407,7560 7407 7298,5.144,under,4,2.6538978439014023E-6 on 64 rows
+Q1,"java,spark",kaggle,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,1540,1474,1608,7407,7560 7407 7298,4.811,under,4,
+Q1,"java,spark",kaggle-uncalibrated,Java Streams,b4cb515c,JavaFilter JavaLocalCallbackSink JavaMapx3 JavaReduceBy JavaTextFileSource,1754,1688,1822,7407,7560 7407 7298,4.224,under,4,
+Q3,java,wayang-default,Java Streams,f126731f,JavaFilterx3 JavaJoinx2 JavaLocalCallbackSink JavaMapx8 JavaReduceBy JavaTextFileSourcex3,19195,5551,66377,7381,7385 7381 7374,2.601,over,11620,
+Q3,java,wayang-machine,Java Streams,f126731f,JavaFilterx3 JavaJoinx2 JavaLocalCallbackSink JavaMapx8 JavaReduceBy JavaTextFileSourcex3,12981,3760,44818,7381,7385 7381 7374,1.759,over,11620,
+Q3,java,learned-local,Java Streams,f126731f,JavaFilterx3 JavaJoinx2 JavaLocalCallbackSink JavaMapx8 JavaReduceBy JavaTextFileSourcex3,3015,3009,3021,7381,7385 7381 7374,2.448,under,11620,2.6538978439014023E-6 on 64 rows
+Q3,java,kaggle,Java Streams,f126731f,JavaFilterx3 JavaJoinx2 JavaLocalCallbackSink JavaMapx8 JavaReduceBy JavaTextFileSourcex3,5466,5378,5556,7381,7385 7381 7374,1.35,under,11620,
+Q3,java,kaggle-uncalibrated,Java Streams,f126731f,JavaFilterx3 JavaJoinx2 JavaLocalCallbackSink JavaMapx8 JavaReduceBy JavaTextFileSourcex3,8904,8815,8993,7381,7385 7381 7374,1.206,over,11620,
+Q3,spark,wayang-default,Apache Spark,3993223a,SparkFilterx3 SparkJoinx2 SparkLocalCallbackSink SparkMapx8 SparkReduceBy SparkTextFileSourcex3,23603,10032,55533,4460,4408 4460 5122,5.292,over,11620,
+Q3,spark,wayang-machine,Apache Spark,3993223a,SparkFilterx3 SparkJoinx2 SparkLocalCallbackSink SparkMapx8 SparkReduceBy SparkTextFileSourcex3,3964,2104,7468,4460,4408 4460 5122,1.125,under,11620,
+Q3,spark,learned-local,Apache Spark,3993223a,SparkFilterx3 SparkJoinx2 SparkLocalCallbackSink SparkMapx8 SparkReduceBy SparkTextFileSourcex3,6540,6437,6644,4460,4408 4460 5122,1.466,over,11620,2.6538978439014023E-6 on 64 rows
+Q3,spark,kaggle,Apache Spark,3993223a,SparkFilterx3 SparkJoinx2 SparkLocalCallbackSink SparkMapx8 SparkReduceBy SparkTextFileSourcex3,4562,4456,4671,4460,4408 4460 5122,1.023,over,11620,
+Q3,spark,kaggle-uncalibrated,Apache Spark,3993223a,SparkFilterx3 SparkJoinx2 SparkLocalCallbackSink SparkMapx8 SparkReduceBy SparkTextFileSourcex3,10618,10511,10726,4460,4408 4460 5122,2.381,over,11620,
+Q3,"java,spark",wayang-default,Java Streams,f126731f,JavaFilterx3 JavaJoinx2 JavaLocalCallbackSink JavaMapx8 JavaReduceBy JavaTextFileSourcex3,19195,5551,66377,7156,7189 7156 7047,2.682,over,11620,
+Q3,"java,spark",wayang-machine,Apache Spark+Java Streams,781a2bda,JavaLocalCallbackSink SparkCollect SparkFilterx3 SparkJoinx2 SparkMapx8 SparkReduceBy SparkTextFileSourcex3,3893,2087,7262,4600,4677 4511 4600,1.182,under,11620,
+Q3,"java,spark",learned-local,Java Streams,f126731f,JavaFilterx3 JavaJoinx2 JavaLocalCallbackSink JavaMapx8 JavaReduceBy JavaTextFileSourcex3,3015,3009,3021,7156,7189 7156 7047,2.373,under,11620,2.6538978439014023E-6 on 64 rows
+Q3,"java,spark",kaggle,Apache Spark+Java Streams,e2d54d1a,JavaCollect JavaFilter JavaJoin JavaLocalCallbackSink JavaMapx3 SparkCollectx3 SparkCollectionSource SparkFilterx2 SparkJoin SparkMapx5 SparkReduceBy SparkTextFileSourcex3,4248,4200,4296,5541,5541 6340 5351,1.304,under,11620,
+Q3,"java,spark",kaggle-uncalibrated,Apache Spark+Java Streams,53b72a65,JavaCollect JavaFilterx2 JavaJoinx2 JavaLocalCallbackSink JavaMapx5 SparkCollectx4 SparkCollectionSource SparkFilter SparkMapx3 SparkReduceBy SparkTextFileSourcex3,8595,8449,8744,6077,7046 5920 6077,1.414,over,11620,

@@ -1,0 +1,443 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+
+\definecolor{accent}{HTML}{C0392B}
+\definecolor{good}{HTML}{1E8449}
+\definecolor{soft}{HTML}{EAF2F8}
+\definecolor{ours}{HTML}{2A78D6}
+\definecolor{wayang}{HTML}{EB6834}
+\setbeamercolor{alerted text}{fg=accent}
+\newcommand{\good}[1]{\textcolor{good}{\textbf{#1}}}
+\newcommand{\ours}[1]{\textcolor{ours}{\textbf{#1}}}
+
+\tikzset{
+  box/.style={draw, rounded corners=3pt, fill=soft, minimum height=8mm,
+              align=center, font=\small, inner sep=4pt},
+  hl/.style={box, fill=ours!15, draw=ours},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+}
+
+\title{Learned Operator Cost Models for Apache Wayang}
+\subtitle{Java and Spark: what we measure, how we measure it, the model, and the results}
+\author{}
+\date{Progress meeting --- November 2026}
+
+\begin{document}
+
+\maketitle
+
+% ------------------------------------------------------------------
+\begin{frame}{Today}
+\begin{enumerate}
+  \item \textbf{Goal:} why Wayang needs a better cost model
+  \item \textbf{Data:} what we measure on Java and Spark, and how
+  \item \textbf{Correctness:} how we make sure the numbers are real
+  \item \textbf{The model:} what we built and why
+  \item \textbf{Results:} Java, Spark cluster, Spark local + cluster
+\end{enumerate}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Goal}
+\begin{itemize}
+  \item Wayang picks a platform per operator (Java, Spark, PostgreSQL, \ldots) using a \textbf{cost model}
+  \item Today: hand-written formulas per operator
+        \[ \text{time} = \frac{\alpha \cdot \text{rows} + \beta}{\text{CPU MHz} \times \text{cores}} \]
+        with default constants (2700 MHz, 1 core)
+  \item Problems we expected, and then measured:
+  \begin{itemize}\small
+    \item constants are not calibrated to any real machine
+    \item Spark: assumes time $\propto 1/\text{executors}$, network $= 0$
+    \item no real memory, shuffle or network numbers
+  \end{itemize}
+\end{itemize}
+\vfill
+\centering
+\textbf{Task:} learn from measurements what one operator \alert{really} costs ---
+time \emph{and} the resources behind it
+\end{frame}
+
+% ==================================================================
+\section{Data: what we measure and how}
+
+% ------------------------------------------------------------------
+\begin{frame}{The core idea: differential profiling}
+\centering
+\begin{tikzpicture}[node distance=4mm and 5mm]
+  \node[box] (s1) {source};
+  \node[box, right=of s1] (p1) {parse};
+  \node[box, right=of p1] (k1) {sink};
+  \node[left=6mm of s1, font=\small\bfseries] {baseline};
+  \node[box, below=8mm of s1] (s2) {source};
+  \node[box, right=of s2] (p2) {parse};
+  \node[hl, right=of p2] (o2) {OPERATOR};
+  \node[box, right=of o2] (k2) {sink};
+  \node[left=6mm of s2, font=\small\bfseries] {operator};
+  \draw[arr] (s1) -- (p1); \draw[arr] (p1) -- (k1);
+  \draw[arr] (s2) -- (p2); \draw[arr] (p2) -- (o2); \draw[arr] (o2) -- (k2);
+\end{tikzpicture}
+\vspace{4mm}
+\[ \text{operator cost} = \text{operator run} - \text{baseline run} \]
+\begin{itemize}\small
+  \item Both plans in the \textbf{same JVM}, alternating: baseline, operator, baseline, operator, \ldots
+  \item 2 warm-up pairs (JIT), then \textbf{5 measured pairs} $\rightarrow$ median of the 5 differences
+  \item Same data, same JVM state $\Rightarrow$ reading, parsing and start-up cancel out
+  \item Wayang's \textbf{own estimate} for both plans is stored next to each measurement
+\end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Java platform: what we read from the JVM}
+\small
+One JVM per config; Wayang's Java platform runs the operator on one thread.
+\vspace{1mm}
+
+\footnotesize
+\begin{tabular}{>{\raggedright}p{2.3cm}>{\raggedright}p{7.4cm}>{\raggedright\arraybackslash}p{3.4cm}}
+\toprule
+Resource & How & Used as \\
+\midrule
+Time & \texttt{System.nanoTime}, from the \textbf{first record} to job end (excludes Wayang's optimizer) & \good{target} \\
+CPU & \texttt{ThreadMXBean}: CPU time of the operator's thread & \good{target} \\
+Allocation & \texttt{ThreadMXBean}: bytes allocated by that thread & \good{target} \\
+Held memory & extra untimed run: first row at the sink $\to$ full GC $\to$ heap still in use & \good{target} (G1 only) \\
+Disk writes & OS counters (\texttt{/proc}) & \good{target} (only textsink) \\
+GC, JIT, heap peaks & GC / memory-pool MXBeans & checked, \alert{not} targets \\
+\bottomrule
+\end{tabular}
+\vspace{2mm}
+\small Settings swept: heap 2/4/8 GB $\times$ G1 / Serial / Parallel GC $\times$ 1--2 CPUs
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Apache Spark: what we read from Spark}
+\small
+\begin{columns}[T]
+\column{0.47\textwidth}
+\textbf{Two deployments} (one server)
+\begin{itemize}
+  \item \textbf{Local}: one JVM, 1/2/4 task threads
+  \item \textbf{Cluster}: 1--10 executor JVMs (1 core, 3 GB); real TCP shuffle (loopback)
+\end{itemize}
+\textbf{How}
+\begin{itemize}
+  \item \texttt{SparkListener} sums Spark's \textbf{task metrics}
+  \item one Spark context per config (no 2\,s start-up per run)
+  \item sink = \texttt{rdd.count()}: all partitions in parallel
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Targets}
+\vspace{1mm}
+
+\footnotesize
+\begin{tabular}{>{\raggedright}p{1.3cm}>{\raggedright\arraybackslash}p{4.9cm}}
+\toprule
+Target & Spark metric \\
+\midrule
+time & wall time, first task launch $\to$ job end \\
+CPU & executor CPU time, all tasks \\
+shuffle & shuffle bytes written \\
+network & shuffle bytes fetched from \emph{other} executors (cluster only) \\
+memory & peak execution memory of one task \\
+allocation & JVM allocated bytes (local only) \\
+\bottomrule
+\end{tabular}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{The collected data}
+\centering\small
+\begin{tabular}{lrrl}
+\toprule
+Platform & Configs & Pairs & Settings \\
+\midrule
+Java & 41,616 & 208,080 & heap $\times$ GC $\times$ CPUs \\
+Spark local mode & 11,286 & 56,430 & heap $\times$ GC $\times$ 1/2/4 task threads \\
+Spark cluster & 6,101 & 30,505 & 620 workloads $\times$ up to 10 cluster sizes \\
+\bottomrule
+\end{tabular}
+\vspace{4mm}
+\begin{itemize}
+  \item \textbf{13 operators:} map, filter, flatmap, reduceby, groupby, globalreduce, count, distinct, sort, textsink, join, union, cartesian
+  \item \textbf{Inputs:} 1k -- 2.5M rows; text files and in-memory collections; varying keys, selectivity, row width
+  \item One 32-core server (Dell R750xs), 3 days; profilers in parallel lanes, each pinned to its own CPUs
+\end{itemize}
+\end{frame}
+
+% ==================================================================
+\section{Correctness}
+
+% ------------------------------------------------------------------
+\begin{frame}{Is the data trustworthy?}
+\small
+\begin{tabular}{>{\raggedright}p{4.2cm}>{\raggedright\arraybackslash}p{9.6cm}}
+\toprule
+Problem & What we do \\
+\midrule
+Other processes / lanes disturb a run & record CPU used by others during each run; flag pair \texttt{disturbed} $\to$ dropped (4 of 295k pairs) \\
+Lanes share cache, memory, disk & calibration: same configs alone vs.\ under load $\to$ $\times$1.03 \\
+JIT still compiling small inputs & warm-up until each plan has read 3M rows \\
+CPU clock ramps up after idle & 50\,ms CPU spin before every measured run \\
+Operator cost below noise & \texttt{signal\_ok} flag: difference clearly larger than run-to-run spread \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Column audit: not every column measures what its name says}
+\begin{itemize}
+  \item \texttt{wall\_total} includes Wayang's optimizer $\to$ use \texttt{wall\_exec}
+  \item process CPU on Linux counts in 10\,ms ticks $\to$ use thread / task CPU
+  \item heap peaks are not operator memory (repeat spread 140\%) $\to$ held-memory probe
+  \item in cluster mode JVM/OS counters see only the \textbf{driver} $\to$ only Spark task metrics
+  \item held memory under Serial/Parallel GC carries leftover garbage ($\pm$11/22/44/87\,MiB steps in 40\% of configs vs.\ 1.6\% with G1) $\to$ G1 configs only
+  \item network is 0 on Java and in Spark local mode $\to$ no target there
+\end{itemize}
+\vfill
+\centering
+Each target was checked for zeros, clock ticks and repeat spread before training.
+\end{frame}
+
+% ==================================================================
+\section{The cost model}
+
+% ------------------------------------------------------------------
+\begin{frame}{Design: predict resources, then time}
+\centering
+\begin{tikzpicture}[node distance=5mm and 9mm]
+  \node[box] (in) {operator +\\data size +\\settings};
+  \node[box, right=of in] (trunk) {shared\\MLP trunk\\256 $\to$ 128};
+  \node[box, right=12mm of trunk, yshift=13mm] (c) {CPU};
+  \node[box, below=1.5mm of c] (m) {memory};
+  \node[box, below=1.5mm of m] (s) {shuffle / alloc};
+  \node[box, below=1.5mm of s] (n) {network / disk};
+  \node[hl, right=14mm of m, yshift=-4mm] (t) {Layer 2\\MLP\\$\to$ \textbf{time}};
+  \draw[arr] (in) -- (trunk);
+  \foreach \e in {c,m,s,n} { \draw[arr] (trunk.east) -- (\e.west); \draw[arr] (\e.east) -- (t.west); }
+  \draw[arr, dashed] (in.south) |- ++(0,-14mm) -| (t.south);
+  \node[font=\scriptsize, above=0.5mm of c] {Layer 1: one head per resource};
+\end{tikzpicture}
+\vfill
+\begin{itemize}\small
+  \item \textbf{Layer 1} learns resources (what the operator \emph{does}); \textbf{Layer 2} learns time from features + predicted resources
+  \item Why: resources are interpretable, and the optimizer can price them (money, energy) later
+  \item Layer 1 predictions for Layer 2 are \textbf{out-of-fold} (5 folds by workload) $\Rightarrow$ no leakage
+\end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Features: only what the optimizer knows}
+\footnotesize
+\begin{tabular}{>{\raggedright}p{6.4cm}>{\raggedright\arraybackslash}p{7cm}}
+\toprule
+Feature & Why \\
+\midrule
+operator, source (text / collection) & what runs \\
+$\log$ rows, $\log$ bytes/row, right input (joins) & how much data goes in \\
+$\log$ \textbf{output rows} & how much comes out \\
+Java: heap, GC, CPUs & JVM setting \\
+Spark: $\log$ task slots, input partitions & parallelism offered \\
+Spark: $\log \min(\text{slots}, \text{partitions})$ & parallelism really used (text input = 2 partitions) \\
+Spark cluster: $1 - 1/\text{executors}$ & share of shuffle that crosses executors \\
+\bottomrule
+\end{tabular}
+\vspace{2mm}
+
+\small
+\textbf{Two modes for every experiment:}
+\begin{itemize}
+  \item \texttt{wayang}: output rows = \textbf{Wayang's own estimate} $\to$ usable in the optimizer today
+  \item \texttt{true}: measured output rows + keys, selectivity $\to$ the best case
+\end{itemize}
+Gap between the two = error from cardinality estimation, not from the cost model.
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Training and evaluation}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Training}
+\begin{itemize}\small
+  \item Target in log space: $z = \log(1 + y/s)$ \\
+        {\scriptsize $s$ = noise scale, e.g.\ 1\,ms, 100\,kB}
+  \item Smooth-L1 loss on $z$, AdamW, early stopping
+  \item Missing labels masked out of the loss
+\end{itemize}
+\vspace{2mm}
+\textbf{Metric:} q-error
+\[ \max\!\left(\tfrac{\hat y}{y}, \tfrac{y}{\hat y}\right) \quad (1 = \text{perfect}) \]
+median, p90; Spearman for ranking
+\column{0.5\textwidth}
+\textbf{Test sets}
+\begin{itemize}\small
+  \item \textbf{Unseen workloads}: 20\% of workloads held out
+  \item \textbf{Bigger inputs}: train on smaller 80\%, test on largest 20\%
+  \item \textbf{Bigger clusters}: train 1--7 executors, test 8--10
+\end{itemize}
+\vspace{2mm}
+\textbf{Baselines}
+\begin{itemize}\small
+  \item Wayang raw (its estimate as is)
+  \item Wayang \textbf{calibrated}: one factor per operator, fitted on our training data
+  \item Gradient boosting; same network predicting time directly
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ==================================================================
+\section{Results: Java}
+
+% ------------------------------------------------------------------
+\begin{frame}{Java: execution time}
+\centering\footnotesize
+\begin{tabular}{lccc}
+\toprule
+q-error (median / p90) & Unseen workloads & Bigger inputs & Unseen, true card. \\
+\midrule
+\ours{Our model} & \ours{1.13 / 2.21} & \ours{1.39 / 5.36} & \ours{1.09 / 1.38} \\
+Gradient boosting & 1.12 / 1.53 & 2.18 / 6.83 & 1.11 / 1.43 \\
+Wayang calibrated & 1.45 / 3.62 & 1.83 / 5.76 & --- \\
+Wayang raw & 2.42 / 8.95 & 2.15 / 13.87 & --- \\
+\bottomrule
+\end{tabular}
+\vspace{1mm}
+\includegraphics[width=\textwidth]{figures/java_time_qerror_scatter.png}
+
+{\scriptsize\raggedright Trained on an earlier snapshot of the Java data (131k pairs); retraining on the full 208k is pending.\par}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Java: what we learned}
+\begin{itemize}
+  \item \textbf{Wayang's error depends on size:} $6.3\times$ too high for 1--3\,ms operators, $0.87\times$ above 1\,s \\
+        {\small $\Rightarrow$ one calibration factor cannot fix it}
+  \item \textbf{Ranking} (which of two configs is cheaper): \ours{96.2\%} correct vs.\ 90.5\% (calibrated) and 85.1\% (raw)
+  \item \textbf{Cardinality matters:} configs more than $3\times$ off: 6.8\% with Wayang's row estimates, \good{0.9\%} with true ones
+  \item \textbf{Resources} (unseen workloads): CPU 1.11, allocation 1.05, held memory 1.07, disk 1.04 (median q-error)
+  \item JVM settings (heap, GC) barely matter here; GC time $\approx 0$ --- the data has no memory pressure
+  \item Weak spots: bigger-than-training inputs (p90 5.4), operators above 1\,s underestimated by $\sim$22\%
+\end{itemize}
+\end{frame}
+
+% ==================================================================
+\section{Results: Spark}
+
+% ------------------------------------------------------------------
+\begin{frame}{Spark cluster: execution time}
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+q-error (median / p90) & Unseen workloads & Bigger clusters (8--10) & Bigger inputs \\
+\midrule
+\ours{Our model} & \ours{1.17 / 1.77} & \ours{1.18 / 1.80} & \ours{1.53 / 5.59} \\
+Gradient boosting & 1.18 / 2.04 & 1.23 / 2.02 & 2.25 / 9.33 \\
+Wayang calibrated & 1.73 / 59.3 & 2.41 / 71.8 & 2.18 / 182 \\
+Wayang raw & 3.82 / 77.8 & 6.07 / 84.0 & 3.55 / 182 \\
+\bottomrule
+\end{tabular}
+\vspace{3mm}
+\begin{itemize}\small
+  \item Wayang's huge tails: estimate $= 0$ for textsink, union, globalreduce; network always 0
+  \item Resources (unseen workloads): CPU 1.21, shuffle 1.10, network 1.11, task memory 1.32
+  \item With true cardinalities: 1.14 / \good{1.55}; here the two-layer model clearly beats direct time (p90 1.86)
+\end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Spark cluster: time vs.\ number of executors}
+\centering
+\includegraphics[width=\textwidth]{figures/spark_cluster_time_vs_executors.png}
+\vfill
+\begin{itemize}\small
+  \item Wayang assumes time $\propto 1/\text{executors}$; measured: narrow operators do not scale (text input = 2 partitions), join/sort gain $\sim 3\times$ then flatten or get slower
+  \item Wayang's median error \alert{grows} from $3.7\times$ (1 executor) to $9.3\times$ (10); ours stays at \good{1.14--1.24}
+\end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Spark cluster: picking the cluster size}
+For each test workload: pick the number of executors with the lowest predicted time, then look at the
+\textbf{measured} time of that choice.
+\vspace{3mm}
+
+\begin{center}\small
+\begin{tabular}{lcl}
+\toprule
+Choice by & Median slowdown vs.\ best & Note \\
+\midrule
+\ours{Our model} & \ours{1.03$\times$} & 67\% within 10\% of the best \\
+Always 1 executor & 1.22$\times$ & \\
+Wayang & 1.75$\times$ & picks 10 executors in 56 of 57 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\small
+  \item The best size is \textbf{1 executor} for 21 of 57 workloads --- more machines are often wasted
+  \item This is the decision the optimizer actually makes
+\end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Spark: one model for local mode + cluster}
+Question: does cheap \textbf{local-mode} data help the \textbf{cluster} model?
+\vspace{2mm}
+
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+Cluster test configs, time (median / p90) & Cluster data only & + local-mode data \\
+\midrule
+Bigger inputs, Wayang cardinalities & 1.53 / 5.59 & \good{1.35 / 3.72} \\
+Bigger inputs, true cardinalities & 1.52 / 4.53 & 1.52 / \good{2.93} \\
+Bigger clusters (8--10 executors) & 1.18 / 1.80 & 1.22 / 2.01 \\
+\bottomrule
+\end{tabular}
+\vspace{3mm}
+\raggedright
+\begin{itemize}\small
+  \item \good{Yes for input size:} how cost grows with data is the same in both deployments
+  \item \alert{No for cluster size:} local mode has 1--4 threads in one JVM, nothing about 8--10 executors
+  \item $\Rightarrow$ profile input-size scaling cheaply in local mode; spend cluster time only on varying the cluster size
+  \item Local-mode configs themselves: \ours{1.17} vs.\ Wayang calibrated 1.76, raw 3.16
+\end{itemize}
+\end{frame}
+
+% ==================================================================
+\section{Summary}
+
+% ------------------------------------------------------------------
+\begin{frame}{Summary}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Done}
+\begin{itemize}\small
+  \item Measured 59k configs (Java, Spark local, Spark cluster), with correctness checks
+  \item Two-layer model: resources $\to$ time
+  \item Beats calibrated Wayang everywhere: \\
+        Java 1.13 vs 1.45, Spark cluster 1.17 vs 1.73
+  \item Better cluster-size choices (1.03$\times$ vs 1.75$\times$)
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Limits and next steps}
+\begin{itemize}\small
+  \item Bigger-than-training inputs are the weak spot (p90 3.7--5.6)
+  \item Wayang's \textbf{cardinality} estimates cause much of the remaining error
+  \item Single machine: cluster network is loopback
+  \item Repeat with several seeds; run Spark local and PostgreSQL models
+  \item Plug into Wayang's optimizer; end-to-end plan choice
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[standout]
+Thank you --- questions?
+\end{frame}
+
+\end{document}

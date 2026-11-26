@@ -1,0 +1,238 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{parskip}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{muted}{HTML}{666666}
+\definecolor{tipbg}{HTML}{EAF2F8}
+
+\titleformat{\section}{\large\bfseries\color{accent}}{}{0em}{}
+\titlespacing*{\section}{0pt}{1.0em}{0.25em}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+\titlespacing*{\subsection}{0pt}{0.8em}{0.15em}
+
+% Slide heading: number + title
+\newcommand{\slide}[2]{\subsection*{\textcolor{muted}{Slide #1}\quad #2}}
+% Small grey stage direction
+\newcommand{\act}[1]{\textcolor{muted}{\small\textit{(#1)}}}
+% Key line to stress
+\newcommand{\key}[1]{\textbf{#1}}
+
+\setlength{\parskip}{0.45em}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Speaker notes}\\[0.4em]
+{\large Learned Operator Cost Models for Apache Wayang}\\[0.3em]
+{\color{muted}\small What to say on each slide. Speak slowly. You do not need to read every word on the slide.}
+\end{center}
+
+\vspace{0.3em}
+\noindent\colorbox{tipbg}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small
+\textbf{The whole talk in one line:} Wayang guesses the cost of each operator with a fixed formula, and the guesses are poor.
+We measured the real cost about 59{,}000 times, trained a model on it, and our predictions are much closer to the truth.
+\\[0.3em]
+\textbf{One word to know:} \emph{q-error} = how many times off a prediction is. 1.0 is perfect; 1.13 means about 13\% off.}}
+
+% ==================================================================
+\section{Opening}
+
+\slide{1}{Title}
+Good morning. Today I will show our progress on learned cost models for Apache Wayang, for the Java and Spark platforms.
+
+\slide{2}{Today}
+I will go in five steps: why we need a better cost model, what data we collected, how we checked it is correct, the model we built, and the results.
+
+\slide{3}{Goal}
+Wayang decides where each operator runs: Java, Spark or PostgreSQL. To decide, it needs to know how much each option costs.
+
+Today it uses a hand-written formula with fixed numbers. These numbers were never tuned to a real machine.
+For Spark it also assumes that more machines always means proportionally faster, and that the network is free.
+
+\key{So our task is simple: measure what an operator really costs, and learn from it.}
+
+% ==================================================================
+\section{Data}
+
+\slide{4}{Section: Data} \act{just move on}
+
+\slide{5}{Differential profiling}
+This is the main idea of how we measure.
+We cannot time one operator alone, because every plan also has to read and parse the data.
+
+So we run two plans: one without the operator, and one with it. The difference is the cost of the operator.
+The reading and parsing are in both plans, so they cancel out.
+
+We run them in the same JVM, one after the other. First two warm-up pairs, then five measured pairs, and we take the median.
+We also save Wayang's own estimate, so we can compare.
+
+\slide{6}{Java platform}
+For Java we measure time, CPU time, memory allocated, memory held, and disk writes.
+
+Time starts at the first record, so Wayang's planning time is not included.
+GC and heap peak values are recorded, but we do not predict them, because they were not reliable.
+
+We also change the JVM settings: heap size, garbage collector, and number of CPUs.
+
+\slide{7}{Apache Spark}
+For Spark we test two setups. Local mode, which is one JVM with 1, 2 or 4 threads.
+And cluster mode, with 1 to 10 executors that really send data to each other.
+
+We read Spark's own task metrics. From these we predict time, CPU, shuffle, network and memory.
+
+\slide{8}{The collected data}
+In total we have about 59 thousand configurations: 41 thousand for Java, 11 thousand for Spark local, and 6 thousand for Spark cluster.
+
+We cover 13 operators and inputs from one thousand to 2.5 million rows. Everything ran for three days on one 32-core server.
+
+% ==================================================================
+\section{Correctness}
+
+\slide{9}{Section: Correctness} \act{just move on}
+
+\slide{10}{Is the data trustworthy?}
+Before training, we wanted to be sure the numbers are real. Here are the main problems and what we did.
+
+If another process disturbs a run, we detect it and drop that run. This happened only 4 times out of 295 thousand.
+Experiments ran side by side on the server, so we compared them with running alone. The difference was only 3\%.
+We also warm up the JVM and the CPU before measuring, and we flag operators that are too cheap to measure above the noise.
+
+\slide{11}{Column audit}
+We also found that some columns do not measure what their name says.
+
+For example, total time includes Wayang's optimizer, so we use execution time only.
+Process CPU on Linux counts in 10 millisecond steps, which is too rough, so we use thread CPU.
+And in cluster mode, the normal counters only see the driver, so we use Spark's task metrics.
+
+\key{Every target was checked like this before we trained on it.}
+
+% ==================================================================
+\section{The model}
+
+\slide{12}{Section: The cost model} \act{just move on}
+
+\slide{13}{Design: predict resources, then time}
+Our model has two layers.
+The first layer predicts resources: CPU, memory, shuffle, network and disk.
+The second layer uses these predictions to predict the time.
+
+We do this for two reasons. Resources are easy to understand: they tell us \emph{why} an operator is slow.
+And later the optimizer can also put a price on them, like money or energy.
+
+To avoid cheating, the second layer only sees predictions for data the first layer was not trained on.
+
+\slide{14}{Features}
+The model only uses information the optimizer has \emph{before} running the query: the operator, the input size, the estimated output size, and the settings.
+
+For Spark we also give how much parallelism is really used. For example, a text file has only 2 partitions, so 10 executors do not help.
+
+We run every test in two modes. With Wayang's own row estimates, which is realistic.
+And with the true row counts, which is the best case. \key{The gap between them is the error from Wayang's row estimates, not from our model.}
+
+\slide{15}{Training and evaluation}
+Our main metric is q-error: how many times the prediction is off. 1 is perfect. We show the median and the 90th percentile.
+
+We test on data the model has never seen: new workloads, bigger inputs than in training, and bigger clusters than in training.
+
+We compare with Wayang as it is, and with a \emph{calibrated} Wayang, where we fit one correction factor per operator. This gives Wayang a fair chance.
+
+% ==================================================================
+\section{Results: Java}
+
+\slide{16}{Section: Results Java} \act{just move on}
+
+\slide{17}{Java: execution time}
+On new workloads our median error is 1.13, so about 13\% off.
+Calibrated Wayang is 1.45, and raw Wayang is 2.4 times off.
+
+On bigger inputs, all methods get worse, but we stay the best.
+\act{Note at the bottom:} this was trained on an older, smaller copy of the data. Retraining on the full data is next.
+
+\slide{18}{Java: what we learned}
+First, Wayang is about 6 times too high for small operators, but almost right for large ones. So one correction factor cannot fix it.
+
+Second, for the optimizer the most important thing is choosing the cheaper option. Our model picks correctly 96\% of the time. Wayang does it 85 to 90\%.
+
+Third, row estimates matter a lot. With true row counts, almost no predictions are badly wrong.
+
+Our weak spot is inputs much bigger than in training.
+
+% ==================================================================
+\section{Results: Spark}
+
+\slide{19}{Section: Results Spark} \act{just move on}
+
+\slide{20}{Spark cluster: execution time}
+On Spark cluster our median error is 1.17. Calibrated Wayang is 1.73.
+
+But look at the 90th percentile: Wayang is 59 times off in its bad cases.
+This is because for some operators Wayang estimates zero cost, and it always assumes the network is free.
+
+\slide{21}{Time vs.\ number of executors}
+\act{point at the graph}
+Wayang assumes that 10 executors are 10 times faster than one.
+In reality, simple operators do not get faster at all. Join and sort get about 3 times faster, and then stop.
+
+So Wayang's error grows as the cluster grows. Ours stays almost flat.
+
+\slide{22}{Picking the cluster size}
+\key{This is the most important result.}
+For each workload, each method picks the number of executors. Then we look at the real time of that choice.
+
+With our model, the choice is only 3\% slower than the best possible.
+With Wayang it is 75\% slower, because Wayang almost always picks 10 executors.
+
+And in 21 out of 57 workloads, the best choice was just one executor. More machines are often wasted.
+
+\slide{23}{One model for local mode + cluster}
+Local-mode data is cheap to collect, so we asked: does it help the cluster model?
+
+For bigger inputs, yes. The bad cases improve from 5.6 to 3.7.
+For bigger clusters, no, because local mode has nothing like 8 to 10 executors.
+
+So the lesson is: learn data-size behaviour cheaply in local mode, and use cluster time only to vary the cluster size.
+
+% ==================================================================
+\section{Closing}
+
+\slide{24}{Section: Summary} \act{just move on}
+
+\slide{25}{Summary}
+To summarise: we measured about 59 thousand configurations, with careful correctness checks.
+Our two-layer model beats calibrated Wayang everywhere, and it picks much better cluster sizes.
+
+The main limits: inputs bigger than training are still hard, Wayang's row estimates cause much of the remaining error, and all runs were on one machine.
+
+Next, we will finish the PostgreSQL and Spark local models, and then plug the model into Wayang's optimizer.
+
+\slide{26}{Thank you}
+Thank you. I am happy to take questions.
+
+% ==================================================================
+\section{If the professors ask\ldots}
+
+\begin{description}[leftmargin=0pt, itemsep=0.35em, font=\normalfont\bfseries]
+\item[Why not just use gradient boosting?]
+It does well on new workloads, but much worse on bigger inputs (2.18 vs 1.39 for Java). Our model also predicts resources, not only time.
+
+\item[Why is your cluster only one machine?]
+It was the hardware we had. The executors still send real data over TCP, but on the same machine. A multi-machine test is future work.
+
+\item[How do you know the data is correct?]
+Pairs with the same JVM state, warm-up, disturbed-run detection, and a calibration test showing only 3\% effect from running side by side.
+
+\item[Why calibrate Wayang?]
+To be fair. Raw Wayang uses default numbers, so we gave it the best single correction factor per operator. We still beat it.
+
+\item[What is still missing?]
+Retraining Java on the full data, repeating with several random seeds, PostgreSQL results, and testing inside Wayang's real optimizer.
+\end{description}
+
+\end{document}

@@ -1,0 +1,52 @@
+INFO  Job - Preparing plan...
+INFO  Job - Estimating cardinalities and execution load...
+INFO  TwoLayerTimeModel - Two-layer java model: max relative error vs Python on 64 reference rows: 8.159905931693329E-7; machine factor 0.5242810813252899
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/kaggle-java/model.json (wayang-two-layer/1)
+INFO  TwoLayerTimeModel - Two-layer spark model: max relative error vs Python on 64 reference rows: 8.648386870264107E-7; machine factor 0.32672170265060324
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/kaggle-spark-combined/model.json (wayang-two-layer/1)
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark]], (0:00:10.511 .. 0:00:10.726, p=0.23%), costs=(10,511.00..10,726.00 ~ 0.2%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter orders]: (0:00:00.008 .. 0:00:00.008, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of SparkJoin[Join customers with orders]: (0:00:01.281 .. 0:00:01.281, p=3.44%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse customers]: (0:00:00.012 .. 0:00:00.012, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read customers]: (0:00:00.015 .. 0:00:00.015, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkLocalCallbackSink[collect()]: (0:00:00.027 .. 0:00:00.234, p=9.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project CO-line-item join product]: (0:00:00.063 .. 0:00:00.063, p=0.91%)
+DEBUG PlanImplementation - Estimated execution time of SparkJoin[Join CO with line items]: (0:00:06.672 .. 0:00:06.672, p=0.78%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read line items]: (0:00:00.064 .. 0:00:00.071, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse line items]: (0:00:00.047 .. 0:00:00.047, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkReduceBy[Aggregate revenue]: (0:00:00.775 .. 0:00:00.775, p=0.23%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project customer-order join product]: (0:00:00.029 .. 0:00:00.029, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse orders]: (0:00:00.027 .. 0:00:00.027, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project orders]: (0:00:00.022 .. 0:00:00.022, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project customers]: (0:00:00.004 .. 0:00:00.004, p=17.69%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter line items]: (0:00:00.017 .. 0:00:00.017, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project line items]: (0:00:00.034 .. 0:00:00.034, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read orders]: (0:00:00.019 .. 0:00:00.020, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter customers]: (0:00:00.003 .. 0:00:00.003, p=17.87%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.560
+  * Prepare                               - 0:00:00.034
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.030
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.481
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.477
+      * Estimate source cardinalities     - 0:00:00.032
+  * Create Initial Execution Plan         - 0:00:00.042
+    * Enumerate                           - 0:00:00.017
+      * Concatenation                     - 0:00:00.009
+        * Channel Conversion              - 0:00:00.003
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.012
+    * Split Stages                        - 0:00:00.006
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.001
+  * Release Resources                     - 0:00:00.001

@@ -1,0 +1,28 @@
+Spark start-up on this machine: 1509 ms (tiny job: java 27 ms, spark 1536 ms)
+Q1 java       wayang-default  plan b4cb515c on Java Streams: estimate 7978 ms
+Q1 java       wayang-machine  plan b4cb515c on Java Streams: estimate 5392 ms
+Q1 java       learned         plan b4cb515c on Java Streams: estimate 1440 ms
+Q1 spark      wayang-default  plan bc5a9773 on Apache Spark: estimate 12031 ms
+Q1 spark      wayang-machine  plan bc5a9773 on Apache Spark: estimate 2463 ms
+Q1 spark      learned         plan bc5a9773 on Apache Spark: estimate 2423 ms
+Q1 java,spark wayang-default  plan b4cb515c on Java Streams: estimate 7978 ms
+Q1 java,spark wayang-machine  plan 96631a25 on Apache Spark+Java Streams: estimate 2401 ms
+Q1 java,spark learned         plan b4cb515c on Java Streams: estimate 1440 ms
+Q3 java       wayang-default  plan f126731f on Java Streams: estimate 19195 ms
+Q3 java       wayang-machine  plan f126731f on Java Streams: estimate 12981 ms
+Q3 java       learned         plan f126731f on Java Streams: estimate 3015 ms
+Q3 spark      wayang-default  plan 3993223a on Apache Spark: estimate 23603 ms
+Q3 spark      wayang-machine  plan 3993223a on Apache Spark: estimate 4104 ms
+Q3 spark      learned         plan 3993223a on Apache Spark: estimate 6657 ms
+Q3 java,spark wayang-default  plan f126731f on Java Streams: estimate 19195 ms
+Q3 java,spark wayang-machine  plan 781a2bda on Apache Spark+Java Streams: estimate 4033 ms
+Q3 java,spark learned         plan f126731f on Java Streams: estimate 3015 ms
+executed ('Q1', 'java', 'b4cb515c'): [7485, 7407, 7458] ms, 4 rows
+executed ('Q1', 'spark', 'bc5a9773'): [3006, 3005, 3435] ms, 4 rows
+executed ('Q1', 'java,spark', 'b4cb515c'): [7930, 7451, 7368] ms, 4 rows
+executed ('Q1', 'java,spark', '96631a25'): [3280, 3130, 3055] ms, 4 rows
+executed ('Q3', 'java', 'f126731f'): [7335, 7335, 7365] ms, 11620 rows
+executed ('Q3', 'spark', '3993223a'): [5422, 5196, 5087] ms, 11620 rows
+executed ('Q3', 'java,spark', 'f126731f'): [7267, 7260, 7201] ms, 11620 rows
+executed ('Q3', 'java,spark', '781a2bda'): [5693, 5616, 5645] ms, 11620 rows
+wrote /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/job-eval/results/tpch_compare.csv, tpch_operators.csv, tpch_machine.txt

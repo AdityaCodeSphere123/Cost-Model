@@ -32,26 +32,26 @@ INFO  Job - Current execution plan:
 
 
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.268
+* Optimization                            - 0:00:00.275
   * Prepare                               - 0:00:00.076
     * Prune&Isolate                       - 0:00:00.004
     * Transformations                     - 0:00:00.072
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.122
+  * Cardinality&Load Estimation           - 0:00:00.126
     * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.119
+    * Push Estimation                     - 0:00:00.123
       * Estimate source cardinalities     - 0:00:00.021
-  * Create Initial Execution Plan         - 0:00:00.066
-    * Enumerate                           - 0:00:00.051
-      * Concatenation                     - 0:00:00.035
-        * Channel Conversion              - 0:00:00.027
+  * Create Initial Execution Plan         - 0:00:00.069
+    * Enumerate                           - 0:00:00.053
+      * Concatenation                     - 0:00:00.037
+        * Channel Conversion              - 0:00:00.028
       * Prune                             - 0:00:00.011
     * Pick Best Plan                      - 0:00:00.007
     * Split Stages                        - 0:00:00.005
-* Execution                               - 0:00:07.298
-  * Execution 0                           - 0:00:07.298
-    * Execute                             - 0:00:07.296
+* Execution                               - 0:00:07.454
+  * Execution 0                           - 0:00:07.454
+    * Execute                             - 0:00:07.453
 * Post-processing                         - 0:00:00.000
   * Release Resources                     - 0:00:00.000
 ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=O, SUM_QTY=7.447604E7, SUM_BASE_PRICE=1.1170172969773557E11, SUM_DISC_PRICE=1.0611823030761223E11, SUM_CHARGE=1.1036704387249208E11, AVG_QTY=25.50222676958499, AVG_PRICE=38249.11798890675, AVG_DISC=0.04999658605362673, COUNT_ORDER=2920374}

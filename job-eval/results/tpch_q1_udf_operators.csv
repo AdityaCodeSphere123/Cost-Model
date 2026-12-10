@@ -1,0 +1,22 @@
+config,operator,estimate_lo_ms,estimate_hi_ms
+wayang-tuned,JavaLocalCallbackSink[collect()],2,6
+wayang-tuned,JavaTextFileSource[Load lineitem],1237,1367
+wayang-tuned,JavaMap[Finalize aggregation],5,331
+wayang-tuned,JavaMap[Parse lineitem],372,3300
+wayang-tuned,JavaMap[Project attributes],40,3300
+wayang-tuned,JavaFilter[Filter by shipdate],198,3252
+wayang-tuned,JavaReduceBy[Aggregate],135,3059
+learned-old,JavaLocalCallbackSink[collect()],2,6
+learned-old,JavaTextFileSource[Load lineitem],1237,1367
+learned-old,JavaMap[Finalize aggregation],2,2
+learned-old,JavaMap[Parse lineitem],31,31
+learned-old,JavaMap[Project attributes],18,18
+learned-old,JavaFilter[Filter by shipdate],24,24
+learned-old,JavaReduceBy[Aggregate],160,160
+learned-udf,JavaLocalCallbackSink[collect()],2,6
+learned-udf,JavaTextFileSource[Load lineitem],1237,1367
+learned-udf,JavaMap[Finalize aggregation],2,2
+learned-udf,JavaMap[Parse lineitem],4584,4584
+learned-udf,JavaMap[Project attributes],23,23
+learned-udf,JavaFilter[Filter by shipdate],10,10
+learned-udf,JavaReduceBy[Aggregate],18,18

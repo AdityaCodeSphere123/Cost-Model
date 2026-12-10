@@ -1,0 +1,37 @@
+INFO  Job - Preparing plan...
+INFO  Job - Estimating cardinalities and execution load...
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark]], (0:00:07.146 .. 0:00:20.254, p=3.66%), costs=(7,146.00..20,254.00 ~ 3.7%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Load lineitem]: (0:00:00.549 .. 0:00:00.606, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project attributes]: (0:00:00.100 .. 0:00:03.235, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse lineitem]: (0:00:00.970 .. 0:00:03.211, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Finalize aggregation]: (0:00:00.033 .. 0:00:00.948, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of SparkLocalCallbackSink[collect()]: (0:00:00.135 .. 0:00:01.405, p=38.48%)
+DEBUG PlanImplementation - Estimated execution time of SparkReduceBy[Aggregate]: (0:00:00.201 .. 0:00:03.375, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter by shipdate]: (0:00:00.658 .. 0:00:02.974, p=16.24%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.181
+  * Prepare                               - 0:00:00.028
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.024
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.111
+    * Create OptimizationContext          - 0:00:00.003
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.108
+      * Estimate source cardinalities     - 0:00:00.102
+  * Create Initial Execution Plan         - 0:00:00.038
+    * Enumerate                           - 0:00:00.010
+      * Concatenation                     - 0:00:00.006
+        * Channel Conversion              - 0:00:00.003
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.011
+    * Split Stages                        - 0:00:00.013
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.001
+  * Release Resources                     - 0:00:00.000

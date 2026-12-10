@@ -30,28 +30,28 @@ INFO  Job - Current execution plan:
 
 
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.216
-  * Prepare                               - 0:00:00.077
+* Optimization                            - 0:00:00.214
+  * Prepare                               - 0:00:00.073
     * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.073
+    * Transformations                     - 0:00:00.069
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.109
+  * Cardinality&Load Estimation           - 0:00:00.111
     * Create OptimizationContext          - 0:00:00.004
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.105
-      * Estimate source cardinalities     - 0:00:00.099
+    * Push Estimation                     - 0:00:00.107
+      * Estimate source cardinalities     - 0:00:00.103
   * Create Initial Execution Plan         - 0:00:00.027
     * Enumerate                           - 0:00:00.009
-      * Concatenation                     - 0:00:00.004
+      * Concatenation                     - 0:00:00.005
         * Channel Conversion              - 0:00:00.003
-      * Prune                             - 0:00:00.001
+      * Prune                             - 0:00:00.000
     * Pick Best Plan                      - 0:00:00.009
     * Split Stages                        - 0:00:00.005
-* Execution                               - 0:00:00.026
-  * Execution 0                           - 0:00:00.026
-    * Execute                             - 0:00:00.025
+* Execution                               - 0:00:00.027
+  * Execution 0                           - 0:00:00.027
+    * Execute                             - 0:00:00.026
 * Post-processing                         - 0:00:00.001
-  * Release Resources                     - 0:00:00.000
+  * Release Resources                     - 0:00:00.001
 Found 708 words:
 95x wayang
 85x the

@@ -6,7 +6,7 @@ SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation
 SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
 INFO  Job - Estimating cardinalities and execution load...
 INFO  Job - Enumerating execution plans...
-INFO  Job - Picked PlanImplementation[[Platform[Java Streams], Platform[Apache Spark]], (0:00:01.701 .. 0:00:03.054, p=3.66%), costs=(1,701.00..3,054.00 ~ 3.7%)] as best plan.
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams], Platform[Apache Spark]], (0:00:01.711 .. 0:00:03.064, p=3.66%), costs=(1,711.00..3,064.00 ~ 3.7%)] as best plan.
 INFO  Job - Compiling execution plan...
 DEBUG PlanImplementation - >>> Regular operators
 DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse lineitem]: (0:00:00.111 .. 0:00:00.363, p=18.05%)
@@ -25,19 +25,19 @@ INFO  Job - StopWatch results:
     * Prune&Isolate                       - 0:00:00.003
     * Transformations                     - 0:00:00.073
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.123
-    * Create OptimizationContext          - 0:00:00.004
+  * Cardinality&Load Estimation           - 0:00:00.122
+    * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
     * Push Estimation                     - 0:00:00.119
       * Estimate source cardinalities     - 0:00:00.021
   * Create Initial Execution Plan         - 0:00:00.066
     * Enumerate                           - 0:00:00.051
       * Concatenation                     - 0:00:00.035
-        * Channel Conversion              - 0:00:00.023
+        * Channel Conversion              - 0:00:00.024
       * Prune                             - 0:00:00.010
-    * Pick Best Plan                      - 0:00:00.007
+    * Pick Best Plan                      - 0:00:00.006
     * Split Stages                        - 0:00:00.004
-* Execution                               - 0:00:00.001
-  * Execution 0                           - 0:00:00.001
-* Post-processing                         - 0:00:00.000
-  * Release Resources                     - 0:00:00.000
+* Execution                               - 0:00:00.000
+  * Execution 0                           - 0:00:00.000
+* Post-processing                         - 0:00:00.001
+  * Release Resources                     - 0:00:00.001

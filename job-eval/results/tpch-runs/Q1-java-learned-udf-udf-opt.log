@@ -1,0 +1,48 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@492fc69e]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@117632cf]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@492fc69e]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  TwoLayerTimeModel - Two-layer java model: max relative error vs Python on 64 reference rows: 1.4343713509098566E-6; machine factor 1.0
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/udf-local/model.json (wayang-two-layer/1)
+INFO  UdfSampler - UDF cost of JavaMap[Parse lineitem]: 638.2 ns/row (sample of 1000 rows)
+INFO  UdfSampler - UDF cost of JavaFilter[Filter by shipdate]: 2.1 ns/row (sample of 1000 rows)
+INFO  UdfSampler - UDF cost of JavaMap[Project attributes]: 5.5 ns/row (sample of 988 rows)
+INFO  UdfSampler - UDF cost of JavaMap[Finalize aggregation]: NaN ns/row (sample of 0 rows)
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:05.876 .. 0:00:06.010, p=3.66%), costs=(5,876.00..6,010.00 ~ 3.7%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.002 .. 0:00:00.006, p=38.48%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Load lineitem]: (0:00:01.237 .. 0:00:01.367, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Finalize aggregation]: (0:00:00.002 .. 0:00:00.002, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse lineitem]: (0:00:04.584 .. 0:00:04.584, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project attributes]: (0:00:00.023 .. 0:00:00.023, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter by shipdate]: (0:00:00.010 .. 0:00:00.010, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate]: (0:00:00.018 .. 0:00:00.018, p=3.66%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.615
+  * Prepare                               - 0:00:00.049
+    * Prune&Isolate                       - 0:00:00.002
+    * Transformations                     - 0:00:00.047
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.546
+    * Create OptimizationContext          - 0:00:00.002
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.544
+      * Estimate source cardinalities     - 0:00:00.540
+  * Create Initial Execution Plan         - 0:00:00.017
+    * Enumerate                           - 0:00:00.007
+      * Concatenation                     - 0:00:00.004
+        * Channel Conversion              - 0:00:00.002
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.004
+    * Split Stages                        - 0:00:00.003
+* Execution                               - 0:00:00.000
+  * Execution 0                           - 0:00:00.000
+* Post-processing                         - 0:00:00.001
+  * Release Resources                     - 0:00:00.001

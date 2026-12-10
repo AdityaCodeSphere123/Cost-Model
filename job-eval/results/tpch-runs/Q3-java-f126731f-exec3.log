@@ -30,20 +30,20 @@ DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter custome
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - Current execution plan:
->>> ExecutionStage[T[JavaTextFileSource[Read customers]], T[JavaTextFileSource[Read line items]], T[JavaTextFileSource[Read orders]]]:
+>>> ExecutionStage[T[JavaTextFileSource[Read line items]], T[JavaTextFileSource[Read customers]], T[JavaTextFileSource[Read orders]]]:
+>     JavaTextFileSource[Read line items] => StreamChannel => JavaMap[Parse line items]
+>     JavaMap[Parse line items] => StreamChannel => JavaFilter[Filter line items]
+>     JavaFilter[Filter line items] => StreamChannel => JavaMap[Project line items]
+>     JavaMap[Project line items] => StreamChannel => JavaJoin[Join CO with line items]
+>     JavaJoin[Join CO with line items] => StreamChannel => JavaMap[Project CO-line-item join product]
+>     JavaMap[Project CO-line-item join product] => StreamChannel => JavaReduceBy[Aggregate revenue]
+> Out JavaReduceBy[Aggregate revenue] => CollectionChannel
 >     JavaTextFileSource[Read customers] => StreamChannel => JavaMap[Parse customers]
 >     JavaMap[Parse customers] => StreamChannel => JavaFilter[Filter customers]
 >     JavaFilter[Filter customers] => StreamChannel => JavaMap[Project customers]
 >     JavaMap[Project customers] => StreamChannel => JavaJoin[Join customers with orders]
 >     JavaJoin[Join customers with orders] => StreamChannel => JavaMap[Project customer-order join product]
 >     JavaMap[Project customer-order join product] => StreamChannel => JavaJoin[Join CO with line items]
->     JavaJoin[Join CO with line items] => StreamChannel => JavaMap[Project CO-line-item join product]
->     JavaMap[Project CO-line-item join product] => StreamChannel => JavaReduceBy[Aggregate revenue]
-> Out JavaReduceBy[Aggregate revenue] => CollectionChannel
->     JavaTextFileSource[Read line items] => StreamChannel => JavaMap[Parse line items]
->     JavaMap[Parse line items] => StreamChannel => JavaFilter[Filter line items]
->     JavaFilter[Filter line items] => StreamChannel => JavaMap[Project line items]
->     JavaMap[Project line items] => StreamChannel => JavaJoin[Join CO with line items]
 >     JavaTextFileSource[Read orders] => StreamChannel => JavaMap[Parse orders]
 >     JavaMap[Parse orders] => StreamChannel => JavaFilter[Filter orders]
 >     JavaFilter[Filter orders] => StreamChannel => JavaMap[Project orders]
@@ -54,28 +54,28 @@ INFO  Job - Current execution plan:
 
 
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.238
+* Optimization                            - 0:00:00.239
   * Prepare                               - 0:00:00.073
-    * Prune&Isolate                       - 0:00:00.003
-    * Transformations                     - 0:00:00.070
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.069
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.126
+  * Cardinality&Load Estimation           - 0:00:00.127
     * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
     * Push Estimation                     - 0:00:00.123
-      * Estimate source cardinalities     - 0:00:00.024
-  * Create Initial Execution Plan         - 0:00:00.035
-    * Enumerate                           - 0:00:00.013
-      * Concatenation                     - 0:00:00.007
-        * Channel Conversion              - 0:00:00.003
+      * Estimate source cardinalities     - 0:00:00.021
+  * Create Initial Execution Plan         - 0:00:00.036
+    * Enumerate                           - 0:00:00.014
+      * Concatenation                     - 0:00:00.009
+        * Channel Conversion              - 0:00:00.004
       * Prune                             - 0:00:00.000
-    * Pick Best Plan                      - 0:00:00.010
-    * Split Stages                        - 0:00:00.004
-* Execution                               - 0:00:07.374
-  * Execution 0                           - 0:00:07.374
-    * Execute                             - 0:00:07.372
+    * Pick Best Plan                      - 0:00:00.011
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:07.216
+  * Execution 0                           - 0:00:07.216
+    * Execute                             - 0:00:07.214
 * Post-processing                         - 0:00:00.001
-  * Release Resources                     - 0:00:00.001
+  * Release Resources                     - 0:00:00.000
 Query3Result(5825025,12495.581999999999,728276,0)
 Query3Result(1973990,49319.239199999996,728231,0)
 Query3Result(5939301,12511.356,728189,0)

@@ -21,24 +21,24 @@ DEBUG PlanImplementation - Estimated execution time of JavaMap[Project attribute
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.328
-  * Prepare                               - 0:00:00.079
+* Optimization                            - 0:00:00.324
+  * Prepare                               - 0:00:00.077
     * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.075
+    * Transformations                     - 0:00:00.073
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.182
+  * Cardinality&Load Estimation           - 0:00:00.181
     * Create OptimizationContext          - 0:00:00.003
-    * Create CardinalityEstimationManager - 0:00:00.001
+    * Create CardinalityEstimationManager - 0:00:00.000
     * Push Estimation                     - 0:00:00.178
-      * Estimate source cardinalities     - 0:00:00.022
-  * Create Initial Execution Plan         - 0:00:00.063
-    * Enumerate                           - 0:00:00.051
-      * Concatenation                     - 0:00:00.035
-        * Channel Conversion              - 0:00:00.024
+      * Estimate source cardinalities     - 0:00:00.024
+  * Create Initial Execution Plan         - 0:00:00.062
+    * Enumerate                           - 0:00:00.050
+      * Concatenation                     - 0:00:00.034
+        * Channel Conversion              - 0:00:00.025
       * Prune                             - 0:00:00.012
     * Pick Best Plan                      - 0:00:00.004
     * Split Stages                        - 0:00:00.004
-* Execution                               - 0:00:00.001
-  * Execution 0                           - 0:00:00.001
+* Execution                               - 0:00:00.000
+  * Execution 0                           - 0:00:00.000
 * Post-processing                         - 0:00:00.001
-  * Release Resources                     - 0:00:00.000
+  * Release Resources                     - 0:00:00.001

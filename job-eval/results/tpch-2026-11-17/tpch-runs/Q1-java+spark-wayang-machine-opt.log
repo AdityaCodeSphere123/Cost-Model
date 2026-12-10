@@ -1,0 +1,43 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@78d39a69]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams], Platform[Apache Spark]], (0:00:01.701 .. 0:00:03.054, p=3.66%), costs=(1,701.00..3,054.00 ~ 3.7%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse lineitem]: (0:00:00.111 .. 0:00:00.363, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkReduceBy[Aggregate]: (0:00:00.027 .. 0:00:00.399, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project attributes]: (0:00:00.013 .. 0:00:00.366, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Load lineitem]: (0:00:00.064 .. 0:00:00.070, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter by shipdate]: (0:00:00.076 .. 0:00:00.336, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Finalize aggregation]: (0:00:00.007 .. 0:00:00.110, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.002 .. 0:00:00.006, p=38.48%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - Estimated execution time of SparkCollect[convert out@SparkMap[Finalize aggregation]]: (0:00:00.009 .. 0:00:00.012, p=16.45%)
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.270
+  * Prepare                               - 0:00:00.076
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.073
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.123
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.119
+      * Estimate source cardinalities     - 0:00:00.021
+  * Create Initial Execution Plan         - 0:00:00.066
+    * Enumerate                           - 0:00:00.051
+      * Concatenation                     - 0:00:00.035
+        * Channel Conversion              - 0:00:00.023
+      * Prune                             - 0:00:00.010
+    * Pick Best Plan                      - 0:00:00.007
+    * Split Stages                        - 0:00:00.004
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000

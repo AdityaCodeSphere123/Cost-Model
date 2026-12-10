@@ -32,28 +32,28 @@ INFO  Job - Current execution plan:
 
 
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.215
-  * Prepare                               - 0:00:00.069
+* Optimization                            - 0:00:00.219
+  * Prepare                               - 0:00:00.070
     * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.065
+    * Transformations                     - 0:00:00.066
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.113
+  * Cardinality&Load Estimation           - 0:00:00.116
     * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.110
-      * Estimate source cardinalities     - 0:00:00.105
-  * Create Initial Execution Plan         - 0:00:00.027
+    * Push Estimation                     - 0:00:00.113
+      * Estimate source cardinalities     - 0:00:00.107
+  * Create Initial Execution Plan         - 0:00:00.028
     * Enumerate                           - 0:00:00.010
-      * Concatenation                     - 0:00:00.005
+      * Concatenation                     - 0:00:00.006
         * Channel Conversion              - 0:00:00.002
-      * Prune                             - 0:00:00.001
+      * Prune                             - 0:00:00.000
     * Pick Best Plan                      - 0:00:00.009
     * Split Stages                        - 0:00:00.005
-* Execution                               - 0:00:07.499
-  * Execution 0                           - 0:00:07.499
-    * Execute                             - 0:00:07.497
-* Post-processing                         - 0:00:00.001
-  * Release Resources                     - 0:00:00.001
+* Execution                               - 0:00:07.838
+  * Execution 0                           - 0:00:07.838
+    * Execute                             - 0:00:07.837
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000
 ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=O, SUM_QTY=7.447604E7, SUM_BASE_PRICE=1.1170172969773557E11, SUM_DISC_PRICE=1.0611823030761223E11, SUM_CHARGE=1.1036704387249208E11, AVG_QTY=25.50222676958499, AVG_PRICE=38249.11798890675, AVG_DISC=0.04999658605362673, COUNT_ORDER=2920374}
 ReturnTuple{L_RETURNFLAG=R, L_LINESTATUS=F, SUM_QTY=3.7719753E7, SUM_BASE_PRICE=5.656804138090447E10, SUM_DISC_PRICE=5.374129268460378E10, SUM_CHARGE=5.588961911982966E10, AVG_QTY=25.50579361269077, AVG_PRICE=38250.85462610268, AVG_DISC=0.050009405829983596, COUNT_ORDER=1478870}
 ReturnTuple{L_RETURNFLAG=A, L_LINESTATUS=F, SUM_QTY=3.7734107E7, SUM_BASE_PRICE=5.65865544007299E10, SUM_DISC_PRICE=5.375825713486514E10, SUM_CHARGE=5.590906522282561E10, AVG_QTY=25.522005853257337, AVG_PRICE=38273.1297346216, AVG_DISC=0.04998529583825443, COUNT_ORDER=1478493}

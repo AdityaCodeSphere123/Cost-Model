@@ -6,7 +6,7 @@ SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation
 SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
 INFO  Job - Estimating cardinalities and execution load...
 INFO  Job - Enumerating execution plans...
-INFO  Job - Picked PlanImplementation[[Platform[Java Streams], Platform[Apache Spark]], (0:00:01.701 .. 0:00:03.054, p=3.66%), costs=(1,701.00..3,054.00 ~ 3.7%)] as best plan.
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams], Platform[Apache Spark]], (0:00:01.711 .. 0:00:03.064, p=3.66%), costs=(1,711.00..3,064.00 ~ 3.7%)] as best plan.
 INFO  Job - Compiling execution plan...
 DEBUG PlanImplementation - >>> Regular operators
 DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse lineitem]: (0:00:00.111 .. 0:00:00.363, p=18.05%)
@@ -34,28 +34,28 @@ INFO  Job - Current execution plan:
 
 
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.270
-  * Prepare                               - 0:00:00.077
-    * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.073
+* Optimization                            - 0:00:00.281
+  * Prepare                               - 0:00:00.079
+    * Prune&Isolate                       - 0:00:00.005
+    * Transformations                     - 0:00:00.074
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.122
+  * Cardinality&Load Estimation           - 0:00:00.129
     * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.119
-      * Estimate source cardinalities     - 0:00:00.019
-  * Create Initial Execution Plan         - 0:00:00.066
-    * Enumerate                           - 0:00:00.051
-      * Concatenation                     - 0:00:00.035
-        * Channel Conversion              - 0:00:00.025
+    * Push Estimation                     - 0:00:00.126
+      * Estimate source cardinalities     - 0:00:00.020
+  * Create Initial Execution Plan         - 0:00:00.068
+    * Enumerate                           - 0:00:00.052
+      * Concatenation                     - 0:00:00.037
+        * Channel Conversion              - 0:00:00.027
       * Prune                             - 0:00:00.011
     * Pick Best Plan                      - 0:00:00.007
-    * Split Stages                        - 0:00:00.005
-* Execution                               - 0:00:03.102
-  * Execution 0                           - 0:00:03.102
-    * Execute                             - 0:00:03.101
-* Post-processing                         - 0:00:00.040
-  * Release Resources                     - 0:00:00.040
+    * Split Stages                        - 0:00:00.004
+* Execution                               - 0:00:03.185
+  * Execution 0                           - 0:00:03.185
+    * Execute                             - 0:00:03.184
+* Post-processing                         - 0:00:00.042
+  * Release Resources                     - 0:00:00.042
 ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=O, SUM_QTY=7.447604E7, SUM_BASE_PRICE=1.1170172969773978E11, SUM_DISC_PRICE=1.0611823030760564E11, SUM_CHARGE=1.10367043872497E11, AVG_QTY=25.50222676958499, AVG_PRICE=38249.11798890819, AVG_DISC=0.04999658605373786, COUNT_ORDER=2920374}
 ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=F, SUM_QTY=991417.0, SUM_BASE_PRICE=1.4875047103799999E9, SUM_DISC_PRICE=1.4130821680540996E9, SUM_CHARGE=1.4696492231943748E9, AVG_QTY=25.516471920522985, AVG_PRICE=38284.4677608483, AVG_DISC=0.05009342667421645, COUNT_ORDER=38854}
 ReturnTuple{L_RETURNFLAG=R, L_LINESTATUS=F, SUM_QTY=3.7719753E7, SUM_BASE_PRICE=5.6568041380899895E10, SUM_DISC_PRICE=5.374129268460396E10, SUM_CHARGE=5.5889619119832016E10, AVG_QTY=25.50579361269077, AVG_PRICE=38250.854626099586, AVG_DISC=0.05000940583012088, COUNT_ORDER=1478870}

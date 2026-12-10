@@ -6,7 +6,7 @@ SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation
 SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@907f2b7]
 INFO  Job - Estimating cardinalities and execution load...
 INFO  Job - Enumerating execution plans...
-INFO  Job - Picked PlanImplementation[[Platform[Apache Spark], Platform[Java Streams]], (0:00:02.087 .. 0:00:07.262, p=0.23%), costs=(2,087.00..7,262.00 ~ 0.2%)] as best plan.
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark], Platform[Java Streams]], (0:00:02.097 .. 0:00:07.272, p=0.23%), costs=(2,097.00..7,272.00 ~ 0.2%)] as best plan.
 INFO  Job - Compiling execution plan...
 DEBUG PlanImplementation - >>> Regular operators
 DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter orders]: (0:00:00.021 .. 0:00:00.087, p=16.24%)
@@ -31,24 +31,24 @@ DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - Estimated execution time of SparkCollect[convert out@SparkReduceBy[Aggregate revenue]]: (0:00:00.007 .. 0:00:00.013, p=1.03%)
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.355
-  * Prepare                               - 0:00:00.087
+* Optimization                            - 0:00:00.340
+  * Prepare                               - 0:00:00.084
     * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.083
+    * Transformations                     - 0:00:00.080
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.147
-    * Create OptimizationContext          - 0:00:00.004
-    * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.143
-      * Estimate source cardinalities     - 0:00:00.032
-  * Create Initial Execution Plan         - 0:00:00.118
-    * Enumerate                           - 0:00:00.098
-      * Concatenation                     - 0:00:00.062
-        * Channel Conversion              - 0:00:00.039
-      * Prune                             - 0:00:00.028
+  * Cardinality&Load Estimation           - 0:00:00.139
+    * Create OptimizationContext          - 0:00:00.003
+    * Create CardinalityEstimationManager - 0:00:00.001
+    * Push Estimation                     - 0:00:00.135
+      * Estimate source cardinalities     - 0:00:00.033
+  * Create Initial Execution Plan         - 0:00:00.114
+    * Enumerate                           - 0:00:00.095
+      * Concatenation                     - 0:00:00.065
+        * Channel Conversion              - 0:00:00.040
+      * Prune                             - 0:00:00.021
     * Pick Best Plan                      - 0:00:00.007
     * Split Stages                        - 0:00:00.005
 * Execution                               - 0:00:00.001
   * Execution 0                           - 0:00:00.001
-* Post-processing                         - 0:00:00.001
-  * Release Resources                     - 0:00:00.001
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000

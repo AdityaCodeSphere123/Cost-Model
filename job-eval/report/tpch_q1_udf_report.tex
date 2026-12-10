@@ -1,0 +1,107 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+
+\setlist{itemsep=2pt,topsep=3pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\newcommand{\und}{\textsuperscript{\,u}}
+\newcommand{\ovr}{\textsuperscript{\,o}}
+
+\title{\vspace{-1.3cm}Learned Cost Model: Accounting for UDF Cost (TPC-H Q1, Java)}
+\author{Apache Wayang Minor Project}
+\date{10 December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\section*{What we changed}
+\begin{itemize}
+  \item \textbf{New model input, UDF cost:} $\log_2(1+\text{ns per row})$ of the operator's function, timed on the
+        first 1{,}000 input rows (map, filter, flatmap; 0 for other operators). The same code measures it in the
+        profiler (training) and in Wayang's optimizer (prediction).
+  \item \textbf{Realistic functions in the training data:} besides the trivial ones, map/filter/flatmap now run
+        CSV parsing, date parsing, regex, string splitting and CPU loops, each repeated 1--16$\times$ (5--3{,}100 ns/row).
+  \item \textbf{Small local run:} 143 Java configs (10k--3M rows) on the M4 Pro, 4\,GB heap, G1; same two-layer
+        model as before plus the new input.
+\end{itemize}
+
+\section*{1. Functions the model has never seen}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lrcc@{}}
+\toprule
+Held-out function family & Configs & Without UDF input (q50 / q90) & With UDF input (q50 / q90) \\
+\midrule
+CSV parsing   & 24 & 4.65 / 25.9 & \textbf{1.51} / 2.95 \\
+Date parsing  & 11 & 3.08 / 115  & \textbf{1.07} / 1.20 \\
+Regex         & 18 & 3.83 / 15.5 & \textbf{1.18} / 1.56 \\
+String split  &  9 & 2.55 / 16.2 & \textbf{1.33} / 1.60 \\
+CPU loop      &  6 & 3.54 / 9.23 & \textbf{1.04} / 1.10 \\
+\bottomrule
+\end{tabular}
+\caption{Trained without one family, tested on it. q-error of operator time; 1 = perfect.}
+\end{table}
+
+\section*{2. TPC-H Q1 (SF1), Java only}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Operator & Measured (ms) & Wayang (tuned) & Learned (old) & Learned + UDF input \\
+\midrule
+Load lineitem & 480        & 1{,}237--1{,}367 & 1{,}237--1{,}367 & 1{,}237--1{,}367 \\
+Parse         & \textbf{4{,}134} & 372--3{,}300 & \textbf{31} & \textbf{4{,}584} \\
+Filter        & $\approx$0 & 198--3{,}252 & 24  & 10 \\
+Project       & $\approx$0 & 40--3{,}300  & 18  & 23 \\
+Aggregate     & 283        & 135--3{,}059 & 160 & 18 \\
+\midrule
+Whole query   & 5{,}031    & 5{,}392 (1.07\ovr) & 1{,}540 (\textbf{3.27}\und) & 5{,}943 (\textbf{1.18}\ovr) \\
+\bottomrule
+\end{tabular}
+\caption{Estimates in ms (q-error of the whole query in brackets). Load keeps Wayang's estimate (no learned source
+model). Per-operator measured times from running each plan prefix; whole query median of 3 runs.}
+\end{table}
+\vspace{-0.2cm}
+\begin{itemize}
+  \item The optimizer timed the parse function at \textbf{640 ns/row} on 1{,}000 rows (5 runs: 637--667), and the
+        model turned this into 4.6\,s for 6M rows; measured 4.1\,s.
+  \item Whole-query error drops from 3.27$\times$ to 1.18$\times$. What remains is mostly the source (Wayang's
+        estimate, 2.7$\times$ too high) and the aggregate (16$\times$ too low).
+\end{itemize}
+
+\section*{3. Plan choice with Java and Spark allowed}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}llrrc@{}}
+\toprule
+Cost model & Plan picked & Estimate (ms) & Measured (ms) & q-error \\
+\midrule
+Wayang (tuned)            & Spark (all) $\rightarrow$ collect            & 2{,}290 & 2{,}188 & 1.05\ovr \\
+Learned (old)             & Java only                                    & 1{,}540 & 5{,}130 & 3.33\und \\
+Learned + UDF input (Java) & Spark parse/filter/project, Java aggregate & 1{,}538 & 3{,}190 & 2.07\und \\
+\bottomrule
+\end{tabular}
+\caption{The Spark side uses the existing learned Spark model (no UDF input yet).}
+\end{table}
+\vspace{-0.2cm}
+\begin{itemize}
+  \item Parsing on Java is no longer seen as free, so the slow Java-only plan is no longer picked (3.2\,s instead of 5.1\,s).
+  \item It is still slower than Wayang's plan: the Spark model also estimates parse at only 15\,ms, and moving 5.9M
+        rows from Spark to Java is estimated at 8--20\,ms.
+\end{itemize}
+
+\section*{Limitations of this test}
+Small run on one laptop (143 configs, one memory/GC setting, on battery); one query. A longer run on the server is
+needed for a model we can rely on.
+
+\end{document}

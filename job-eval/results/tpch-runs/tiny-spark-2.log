@@ -27,28 +27,28 @@ SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@8d7b252]
 SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
 SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@bc0f53b]
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.181
-  * Prepare                               - 0:00:00.030
-    * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.026
+* Optimization                            - 0:00:00.176
+  * Prepare                               - 0:00:00.027
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.024
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.111
+  * Cardinality&Load Estimation           - 0:00:00.108
     * Create OptimizationContext          - 0:00:00.004
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.107
-      * Estimate source cardinalities     - 0:00:00.101
-  * Create Initial Execution Plan         - 0:00:00.037
-    * Enumerate                           - 0:00:00.010
-      * Concatenation                     - 0:00:00.005
-        * Channel Conversion              - 0:00:00.002
+    * Push Estimation                     - 0:00:00.104
+      * Estimate source cardinalities     - 0:00:00.099
+  * Create Initial Execution Plan         - 0:00:00.038
+    * Enumerate                           - 0:00:00.009
+      * Concatenation                     - 0:00:00.004
+        * Channel Conversion              - 0:00:00.001
       * Prune                             - 0:00:00.001
     * Pick Best Plan                      - 0:00:00.018
-    * Split Stages                        - 0:00:00.005
-* Execution                               - 0:00:01.419
-  * Execution 0                           - 0:00:01.419
-    * Execute                             - 0:00:01.417
-* Post-processing                         - 0:00:00.031
-  * Release Resources                     - 0:00:00.031
+    * Split Stages                        - 0:00:00.006
+* Execution                               - 0:00:01.429
+  * Execution 0                           - 0:00:01.429
+    * Execute                             - 0:00:01.427
+* Post-processing                         - 0:00:00.030
+  * Release Resources                     - 0:00:00.030
 Found 708 words:
 95x wayang
 85x the

@@ -1,0 +1,17 @@
+Q1 on Wayang Java, stage by stage (run 2026-12-09, M4 Pro, -Xms4g -Xmx4g G1, TPC-H SF1 lineitem_q1.csv)
+Each prefix ends in count(); 1 warm-up + 3 runs in one JVM; medians.
+
+read                 result=6001215
++parse               result=6001215
++filter              result=5916591
++project             result=5916591
++aggregate           result=4
+full Q1 (collect)    result=4 groups
+
+stage                 median ms   all runs (ms)
+read                       689   [742, 679, 689]   (adds 689 ms)
++parse                    6788   [6689, 6788, 6824]   (adds 6099 ms)
++filter                   6881   [6834, 6885, 6881]   (adds 93 ms)
++project                  6685   [6669, 6694, 6685]   (adds -196 ms)
++aggregate                7059   [7031, 7059, 7068]   (adds 374 ms)
+full Q1 (collect)         7040   [7040, 7028, 7084]   (adds -19 ms)

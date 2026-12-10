@@ -32,26 +32,26 @@ INFO  Job - Current execution plan:
 
 
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.218
-  * Prepare                               - 0:00:00.071
-    * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.067
+* Optimization                            - 0:00:00.249
+  * Prepare                               - 0:00:00.072
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.069
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.115
+  * Cardinality&Load Estimation           - 0:00:00.142
     * Create OptimizationContext          - 0:00:00.003
-    * Create CardinalityEstimationManager - 0:00:00.001
-    * Push Estimation                     - 0:00:00.111
-      * Estimate source cardinalities     - 0:00:00.106
-  * Create Initial Execution Plan         - 0:00:00.028
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.139
+      * Estimate source cardinalities     - 0:00:00.134
+  * Create Initial Execution Plan         - 0:00:00.030
     * Enumerate                           - 0:00:00.010
-      * Concatenation                     - 0:00:00.004
-        * Channel Conversion              - 0:00:00.003
+      * Concatenation                     - 0:00:00.005
+        * Channel Conversion              - 0:00:00.004
       * Prune                             - 0:00:00.001
-    * Pick Best Plan                      - 0:00:00.009
+    * Pick Best Plan                      - 0:00:00.010
     * Split Stages                        - 0:00:00.005
-* Execution                               - 0:00:07.459
-  * Execution 0                           - 0:00:07.459
-    * Execute                             - 0:00:07.458
+* Execution                               - 0:00:07.649
+  * Execution 0                           - 0:00:07.649
+    * Execute                             - 0:00:07.648
 * Post-processing                         - 0:00:00.001
   * Release Resources                     - 0:00:00.001
 ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=O, SUM_QTY=7.447604E7, SUM_BASE_PRICE=1.1170172969773557E11, SUM_DISC_PRICE=1.0611823030761223E11, SUM_CHARGE=1.1036704387249208E11, AVG_QTY=25.50222676958499, AVG_PRICE=38249.11798890675, AVG_DISC=0.04999658605362673, COUNT_ORDER=2920374}

@@ -10,7 +10,7 @@ INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classe
 INFO  TwoLayerTimeModel - Two-layer spark model: max relative error vs Python on 64 reference rows: 8.648386870264107E-7; machine factor 0.32672170265060324
 INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/kaggle-spark-combined/model.json (wayang-two-layer/1)
 INFO  Job - Enumerating execution plans...
-INFO  Job - Picked PlanImplementation[[Platform[Apache Spark], Platform[Java Streams]], (0:00:08.449 .. 0:00:08.744, p=0.23%), costs=(8,449.00..8,744.00 ~ 0.2%)] as best plan.
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark], Platform[Java Streams]], (0:00:08.459 .. 0:00:08.754, p=0.23%), costs=(8,459.00..8,754.00 ~ 0.2%)] as best plan.
 INFO  Job - Compiling execution plan...
 DEBUG PlanImplementation - >>> Regular operators
 DEBUG PlanImplementation - Estimated execution time of SparkMap[Project line items]: (0:00:00.034 .. 0:00:00.034, p=14.62%)
@@ -40,21 +40,21 @@ DEBUG PlanImplementation - Estimated execution time of JavaCollect[convert out@J
 DEBUG PlanImplementation - Estimated execution time of SparkCollectionSource[convert out@JavaJoin[Join CO with line items]]: (0:00:00.016 .. 0:00:00.163, p=19.24%)
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.690
-  * Prepare                               - 0:00:00.081
-    * Prune&Isolate                       - 0:00:00.003
-    * Transformations                     - 0:00:00.078
+* Optimization                            - 0:00:00.687
+  * Prepare                               - 0:00:00.089
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.085
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.491
+  * Cardinality&Load Estimation           - 0:00:00.479
     * Create OptimizationContext          - 0:00:00.004
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.487
-      * Estimate source cardinalities     - 0:00:00.036
-  * Create Initial Execution Plan         - 0:00:00.114
-    * Enumerate                           - 0:00:00.098
-      * Concatenation                     - 0:00:00.062
-        * Channel Conversion              - 0:00:00.038
-      * Prune                             - 0:00:00.029
+    * Push Estimation                     - 0:00:00.475
+      * Estimate source cardinalities     - 0:00:00.037
+  * Create Initial Execution Plan         - 0:00:00.116
+    * Enumerate                           - 0:00:00.099
+      * Concatenation                     - 0:00:00.065
+        * Channel Conversion              - 0:00:00.040
+      * Prune                             - 0:00:00.028
     * Pick Best Plan                      - 0:00:00.004
     * Split Stages                        - 0:00:00.006
 * Execution                               - 0:00:00.001

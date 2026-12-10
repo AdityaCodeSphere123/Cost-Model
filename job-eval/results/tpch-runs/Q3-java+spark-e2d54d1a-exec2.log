@@ -10,7 +10,7 @@ INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classe
 INFO  TwoLayerTimeModel - Two-layer spark model: max relative error vs Python on 64 reference rows: 8.648386870264107E-7; machine factor 0.32672170265060324
 INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/kaggle-spark-combined/model.json (wayang-two-layer/1)
 INFO  Job - Enumerating execution plans...
-INFO  Job - Picked PlanImplementation[[Platform[Apache Spark], Platform[Java Streams]], (0:00:04.200 .. 0:00:04.296, p=0.23%), costs=(4,200.00..4,296.00 ~ 0.2%)] as best plan.
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark], Platform[Java Streams]], (0:00:04.210 .. 0:00:04.306, p=0.23%), costs=(4,210.00..4,306.00 ~ 0.2%)] as best plan.
 INFO  Job - Compiling execution plan...
 DEBUG PlanImplementation - >>> Regular operators
 DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter orders]: (0:00:00.003 .. 0:00:00.003, p=16.24%)
@@ -85,28 +85,28 @@ INFO  Job - Current execution plan:
 
 
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.738
-  * Prepare                               - 0:00:00.094
+* Optimization                            - 0:00:00.696
+  * Prepare                               - 0:00:00.091
     * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.090
+    * Transformations                     - 0:00:00.087
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.514
-    * Create OptimizationContext          - 0:00:00.005
+  * Cardinality&Load Estimation           - 0:00:00.483
+    * Create OptimizationContext          - 0:00:00.004
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.509
-      * Estimate source cardinalities     - 0:00:00.042
-  * Create Initial Execution Plan         - 0:00:00.124
-    * Enumerate                           - 0:00:00.107
-      * Concatenation                     - 0:00:00.066
-        * Channel Conversion              - 0:00:00.040
-      * Prune                             - 0:00:00.033
-    * Pick Best Plan                      - 0:00:00.005
+    * Push Estimation                     - 0:00:00.479
+      * Estimate source cardinalities     - 0:00:00.038
+  * Create Initial Execution Plan         - 0:00:00.117
+    * Enumerate                           - 0:00:00.102
+      * Concatenation                     - 0:00:00.063
+        * Channel Conversion              - 0:00:00.036
+      * Prune                             - 0:00:00.031
+    * Pick Best Plan                      - 0:00:00.004
     * Split Stages                        - 0:00:00.005
-* Execution                               - 0:00:06.340
-  * Execution 0                           - 0:00:06.340
-    * Execute                             - 0:00:06.338
-* Post-processing                         - 0:00:00.056
-  * Release Resources                     - 0:00:00.055
+* Execution                               - 0:00:06.786
+  * Execution 0                           - 0:00:06.786
+    * Execute                             - 0:00:06.784
+* Post-processing                         - 0:00:00.053
+  * Release Resources                     - 0:00:00.053
 Query3Result(1362308,4787.51,728246,0)
 Query3Result(1402247,59835.320999999996,728268,0)
 Query3Result(3301766,33066.708,728261,0)

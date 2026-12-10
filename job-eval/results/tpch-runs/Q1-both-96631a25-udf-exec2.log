@@ -1,0 +1,62 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@78d39a69]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams], Platform[Apache Spark]], (0:00:01.711 .. 0:00:03.064, p=3.66%), costs=(1,711.00..3,064.00 ~ 3.7%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse lineitem]: (0:00:00.111 .. 0:00:00.363, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkReduceBy[Aggregate]: (0:00:00.027 .. 0:00:00.399, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project attributes]: (0:00:00.013 .. 0:00:00.366, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Load lineitem]: (0:00:00.064 .. 0:00:00.070, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter by shipdate]: (0:00:00.076 .. 0:00:00.336, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Finalize aggregation]: (0:00:00.007 .. 0:00:00.110, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.002 .. 0:00:00.006, p=38.48%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - Estimated execution time of SparkCollect[convert out@SparkMap[Finalize aggregation]]: (0:00:00.009 .. 0:00:00.012, p=16.45%)
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - Current execution plan:
+>>> ExecutionStage[T[SparkTextFileSource[Load lineitem]]]:
+>     SparkTextFileSource[Load lineitem] => RddChannel => SparkMap[Parse lineitem]
+>     SparkMap[Parse lineitem] => RddChannel => SparkFilter[Filter by shipdate]
+>     SparkFilter[Filter by shipdate] => RddChannel => SparkMap[Project attributes]
+>     SparkMap[Project attributes] => RddChannel => SparkReduceBy[Aggregate]
+>     SparkReduceBy[Aggregate] => RddChannel => SparkMap[Finalize aggregation]
+>     SparkMap[Finalize aggregation] => RddChannel => SparkCollect[convert out@SparkMap[Finalize aggregation]]
+> Out SparkCollect[convert out@SparkMap[Finalize aggregation]] => CollectionChannel
+
+>>> ExecutionStage[T[JavaLocalCallbackSink[collect()]]]:
+> In  CollectionChannel => JavaLocalCallbackSink[collect()]
+
+
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.191
+  * Prepare                               - 0:00:00.055
+    * Prune&Isolate                       - 0:00:00.002
+    * Transformations                     - 0:00:00.053
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.088
+    * Create OptimizationContext          - 0:00:00.003
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.085
+      * Estimate source cardinalities     - 0:00:00.013
+  * Create Initial Execution Plan         - 0:00:00.046
+    * Enumerate                           - 0:00:00.035
+      * Concatenation                     - 0:00:00.024
+        * Channel Conversion              - 0:00:00.018
+      * Prune                             - 0:00:00.007
+    * Pick Best Plan                      - 0:00:00.005
+    * Split Stages                        - 0:00:00.003
+* Execution                               - 0:00:02.163
+  * Execution 0                           - 0:00:02.163
+    * Execute                             - 0:00:02.162
+* Post-processing                         - 0:00:00.029
+  * Release Resources                     - 0:00:00.029
+ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=O, SUM_QTY=7.447604E7, SUM_BASE_PRICE=1.1170172969773978E11, SUM_DISC_PRICE=1.0611823030760564E11, SUM_CHARGE=1.10367043872497E11, AVG_QTY=25.50222676958499, AVG_PRICE=38249.11798890819, AVG_DISC=0.04999658605373786, COUNT_ORDER=2920374}
+ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=F, SUM_QTY=991417.0, SUM_BASE_PRICE=1.4875047103799999E9, SUM_DISC_PRICE=1.4130821680540996E9, SUM_CHARGE=1.4696492231943748E9, AVG_QTY=25.516471920522985, AVG_PRICE=38284.4677608483, AVG_DISC=0.05009342667421645, COUNT_ORDER=38854}
+ReturnTuple{L_RETURNFLAG=R, L_LINESTATUS=F, SUM_QTY=3.7719753E7, SUM_BASE_PRICE=5.6568041380899895E10, SUM_DISC_PRICE=5.374129268460396E10, SUM_CHARGE=5.5889619119832016E10, AVG_QTY=25.50579361269077, AVG_PRICE=38250.854626099586, AVG_DISC=0.05000940583012088, COUNT_ORDER=1478870}
+ReturnTuple{L_RETURNFLAG=A, L_LINESTATUS=F, SUM_QTY=3.7734107E7, SUM_BASE_PRICE=5.658655440073003E10, SUM_DISC_PRICE=5.375825713487E10, SUM_CHARGE=5.590906522282765E10, AVG_QTY=25.522005853257337, AVG_PRICE=38273.12973462169, AVG_DISC=0.04998529583839147, COUNT_ORDER=1478493}

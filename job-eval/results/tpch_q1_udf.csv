@@ -1,0 +1,4 @@
+config,plan,estimate_ms,measured_ms,measured_runs_ms,q_error,over_under
+wayang-tuned,b4cb515c,5392,5031,5081 5000 5031,1.07,over
+learned-old,b4cb515c,1540,5031,5081 5000 5031,3.27,under
+learned-udf,b4cb515c,5943,5031,5081 5000 5031,1.18,over

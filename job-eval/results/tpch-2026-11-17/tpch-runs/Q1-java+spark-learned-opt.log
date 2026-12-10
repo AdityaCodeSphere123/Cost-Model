@@ -1,0 +1,43 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@78d39a69]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  LearnedOperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/C-all-data/model.json (trained from runs/C-all-data/model.pt); max relative error vs PyTorch on 64 reference rows: 2.6538978439014023E-6
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:01.438 .. 0:00:01.442, p=3.66%), costs=(1,438.00..1,442.00 ~ 3.7%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse lineitem]: (0:00:00.031 .. 0:00:00.031, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Load lineitem]: (0:00:01.202 .. 0:00:01.202, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Finalize aggregation]: (0:00:00.003 .. 0:00:00.003, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate]: (0:00:00.162 .. 0:00:00.162, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter by shipdate]: (0:00:00.013 .. 0:00:00.013, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.002 .. 0:00:00.006, p=38.48%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project attributes]: (0:00:00.025 .. 0:00:00.025, p=14.62%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.344
+  * Prepare                               - 0:00:00.087
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.083
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.182
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.178
+      * Estimate source cardinalities     - 0:00:00.027
+  * Create Initial Execution Plan         - 0:00:00.070
+    * Enumerate                           - 0:00:00.056
+      * Concatenation                     - 0:00:00.038
+        * Channel Conversion              - 0:00:00.027
+      * Prune                             - 0:00:00.013
+    * Pick Best Plan                      - 0:00:00.004
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000

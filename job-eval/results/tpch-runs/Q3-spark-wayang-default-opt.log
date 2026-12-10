@@ -25,24 +25,24 @@ DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter custom
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.203
-  * Prepare                               - 0:00:00.032
+* Optimization                            - 0:00:00.208
+  * Prepare                               - 0:00:00.030
     * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.028
+    * Transformations                     - 0:00:00.026
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.123
+  * Cardinality&Load Estimation           - 0:00:00.127
     * Create OptimizationContext          - 0:00:00.004
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.119
-      * Estimate source cardinalities     - 0:00:00.025
-  * Create Initial Execution Plan         - 0:00:00.045
+    * Push Estimation                     - 0:00:00.123
+      * Estimate source cardinalities     - 0:00:00.027
+  * Create Initial Execution Plan         - 0:00:00.048
     * Enumerate                           - 0:00:00.023
-      * Concatenation                     - 0:00:00.009
+      * Concatenation                     - 0:00:00.008
         * Channel Conversion              - 0:00:00.004
       * Prune                             - 0:00:00.000
-    * Pick Best Plan                      - 0:00:00.011
+    * Pick Best Plan                      - 0:00:00.013
     * Split Stages                        - 0:00:00.005
-* Execution                               - 0:00:00.000
-  * Execution 0                           - 0:00:00.000
-* Post-processing                         - 0:00:00.001
-  * Release Resources                     - 0:00:00.001
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000

@@ -51,27 +51,27 @@ SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@270b6b5e]
 SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
 SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@506dcf55]
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.208
-  * Prepare                               - 0:00:00.032
-    * Prune&Isolate                       - 0:00:00.004
+* Optimization                            - 0:00:00.201
+  * Prepare                               - 0:00:00.031
+    * Prune&Isolate                       - 0:00:00.003
     * Transformations                     - 0:00:00.028
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.126
+  * Cardinality&Load Estimation           - 0:00:00.122
     * Create OptimizationContext          - 0:00:00.004
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.122
-      * Estimate source cardinalities     - 0:00:00.028
+    * Push Estimation                     - 0:00:00.118
+      * Estimate source cardinalities     - 0:00:00.024
   * Create Initial Execution Plan         - 0:00:00.044
     * Enumerate                           - 0:00:00.022
-      * Concatenation                     - 0:00:00.011
-        * Channel Conversion              - 0:00:00.005
+      * Concatenation                     - 0:00:00.015
+        * Channel Conversion              - 0:00:00.004
       * Prune                             - 0:00:00.000
-    * Pick Best Plan                      - 0:00:00.012
-    * Split Stages                        - 0:00:00.004
-* Execution                               - 0:00:04.408
-  * Execution 0                           - 0:00:04.408
-    * Execute                             - 0:00:04.406
-* Post-processing                         - 0:00:00.047
+    * Pick Best Plan                      - 0:00:00.011
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:04.978
+  * Execution 0                           - 0:00:04.978
+    * Execute                             - 0:00:04.977
+* Post-processing                         - 0:00:00.048
   * Release Resources                     - 0:00:00.047
 Query3Result(2313409,61824.5332,728186,0)
 Query3Result(2562788,50452.211200000005,728228,0)

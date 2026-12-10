@@ -1,0 +1,66 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@6650813a]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@44ea608c]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@6650813a]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:00.069 .. 0:00:08.881, p=5.60%), costs=(69.00..8,881.00 ~ 5.6%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.002 .. 0:00:00.002, p=67.04%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[To lower case, add counter]: (0:00:00.005 .. 0:00:02.662, p=11.32%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Load file]: (0:00:00.003 .. 0:00:00.003, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaFlatMap[Split words]: (0:00:00.041 .. 0:00:01.347, p=14.44%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Add counters]: (0:00:00.013 .. 0:00:02.231, p=5.60%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter empty words]: (0:00:00.005 .. 0:00:02.636, p=11.44%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - Current execution plan:
+>>> ExecutionStage[T[JavaTextFileSource[Load file]]]:
+>     JavaTextFileSource[Load file] => StreamChannel => JavaFlatMap[Split words]
+>     JavaFlatMap[Split words] => StreamChannel => JavaFilter[Filter empty words]
+>     JavaFilter[Filter empty words] => StreamChannel => JavaMap[To lower case, add counter]
+>     JavaMap[To lower case, add counter] => StreamChannel => JavaReduceBy[Add counters]
+> Out JavaReduceBy[Add counters] => CollectionChannel
+
+>>> ExecutionStage[T[JavaLocalCallbackSink[collect()]]]:
+> In  CollectionChannel => JavaLocalCallbackSink[collect()]
+
+
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.208
+  * Prepare                               - 0:00:00.069
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.066
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.109
+    * Create OptimizationContext          - 0:00:00.003
+    * Create CardinalityEstimationManager - 0:00:00.001
+    * Push Estimation                     - 0:00:00.105
+      * Estimate source cardinalities     - 0:00:00.100
+  * Create Initial Execution Plan         - 0:00:00.027
+    * Enumerate                           - 0:00:00.009
+      * Concatenation                     - 0:00:00.005
+        * Channel Conversion              - 0:00:00.001
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.009
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:00.027
+  * Execution 0                           - 0:00:00.027
+    * Execute                             - 0:00:00.026
+* Post-processing                         - 0:00:00.001
+  * Release Resources                     - 0:00:00.001
+Found 708 words:
+95x wayang
+85x the
+64x apache
+46x java
+39x https
+38x org
+34x and
+29x you
+24x spark
+24x a
+698 more...

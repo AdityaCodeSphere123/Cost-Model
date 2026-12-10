@@ -19,21 +19,21 @@ DEBUG PlanImplementation - Estimated execution time of JavaMap[Project attribute
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.272
-  * Prepare                               - 0:00:00.077
+* Optimization                            - 0:00:00.270
+  * Prepare                               - 0:00:00.076
     * Prune&Isolate                       - 0:00:00.003
-    * Transformations                     - 0:00:00.074
+    * Transformations                     - 0:00:00.073
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.122
-    * Create OptimizationContext          - 0:00:00.004
+  * Cardinality&Load Estimation           - 0:00:00.121
+    * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
     * Push Estimation                     - 0:00:00.118
-      * Estimate source cardinalities     - 0:00:00.020
-  * Create Initial Execution Plan         - 0:00:00.068
-    * Enumerate                           - 0:00:00.053
+      * Estimate source cardinalities     - 0:00:00.019
+  * Create Initial Execution Plan         - 0:00:00.066
+    * Enumerate                           - 0:00:00.052
       * Concatenation                     - 0:00:00.035
-        * Channel Conversion              - 0:00:00.027
-      * Prune                             - 0:00:00.013
+        * Channel Conversion              - 0:00:00.024
+      * Prune                             - 0:00:00.012
     * Pick Best Plan                      - 0:00:00.006
     * Split Stages                        - 0:00:00.005
 * Execution                               - 0:00:00.001

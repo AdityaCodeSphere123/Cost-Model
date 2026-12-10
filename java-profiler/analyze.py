@@ -33,6 +33,8 @@ ID_COLS = [
     # Wayang settings used to turn its load estimates into time and cost
     "wayang_cpu_mhz", "wayang_cores", "wayang_disk_ms_per_mb", "wayang_network_ms_per_mb", "wayang_cost_per_ms",
     "wayang_cost_model", "warmup_runs", "spin_up_ms", "os_window",
+    # function family of map/filter/flatmap, its repeat count, and its measured cost per row (UdfCostProbe)
+    "udf", "work", "udf_ns_per_row", "burn_calibrated_ns_per_row",
 ]
 # Columns that are neither features nor metrics to subtract.
 SKIP_COLS = {"timestamp", "run_id", "plan", "pair", "plan_execution_operators",

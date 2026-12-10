@@ -32,24 +32,24 @@ DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate re
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.393
-  * Prepare                               - 0:00:00.081
+* Optimization                            - 0:00:00.415
+  * Prepare                               - 0:00:00.090
     * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.077
+    * Transformations                     - 0:00:00.086
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.198
-    * Create OptimizationContext          - 0:00:00.004
+  * Cardinality&Load Estimation           - 0:00:00.207
+    * Create OptimizationContext          - 0:00:00.005
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.194
-      * Estimate source cardinalities     - 0:00:00.033
-  * Create Initial Execution Plan         - 0:00:00.110
-    * Enumerate                           - 0:00:00.096
-      * Concatenation                     - 0:00:00.062
-        * Channel Conversion              - 0:00:00.036
+    * Push Estimation                     - 0:00:00.202
+      * Estimate source cardinalities     - 0:00:00.037
+  * Create Initial Execution Plan         - 0:00:00.115
+    * Enumerate                           - 0:00:00.100
+      * Concatenation                     - 0:00:00.066
+        * Channel Conversion              - 0:00:00.038
       * Prune                             - 0:00:00.027
-    * Pick Best Plan                      - 0:00:00.003
-    * Split Stages                        - 0:00:00.006
+    * Pick Best Plan                      - 0:00:00.004
+    * Split Stages                        - 0:00:00.005
 * Execution                               - 0:00:00.001
   * Execution 0                           - 0:00:00.001
-* Post-processing                         - 0:00:00.001
+* Post-processing                         - 0:00:00.000
   * Release Resources                     - 0:00:00.000

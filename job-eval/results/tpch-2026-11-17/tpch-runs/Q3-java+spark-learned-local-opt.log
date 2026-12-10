@@ -1,0 +1,55 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@907f2b7]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@435ce306]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@907f2b7]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  LearnedOperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/C-all-data/model.json (trained from runs/C-all-data/model.pt); max relative error vs PyTorch on 64 reference rows: 2.6538978439014023E-6
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/C-all-data/model.json (wayang-learned-cost-model/1)
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:03.009 .. 0:00:03.021, p=0.23%), costs=(3,009.00..3,021.00 ~ 0.2%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read line items]: (0:00:00.965 .. 0:00:00.965, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.003 .. 0:00:00.015, p=9.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join customers with orders]: (0:00:00.185 .. 0:00:00.185, p=3.44%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read customers]: (0:00:00.038 .. 0:00:00.038, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project CO-line-item join product]: (0:00:00.074 .. 0:00:00.074, p=0.91%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read orders]: (0:00:00.222 .. 0:00:00.222, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customers]: (0:00:00.001 .. 0:00:00.001, p=17.69%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse orders]: (0:00:00.008 .. 0:00:00.008, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse customers]: (0:00:00.001 .. 0:00:00.001, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project line items]: (0:00:00.025 .. 0:00:00.025, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project orders]: (0:00:00.006 .. 0:00:00.006, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join CO with line items]: (0:00:00.924 .. 0:00:00.924, p=0.78%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter customers]: (0:00:00.001 .. 0:00:00.001, p=17.87%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter orders]: (0:00:00.004 .. 0:00:00.004, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customer-order join product]: (0:00:00.019 .. 0:00:00.019, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter line items]: (0:00:00.013 .. 0:00:00.013, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse line items]: (0:00:00.031 .. 0:00:00.031, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate revenue]: (0:00:00.489 .. 0:00:00.489, p=0.23%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.393
+  * Prepare                               - 0:00:00.081
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.077
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.198
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.194
+      * Estimate source cardinalities     - 0:00:00.033
+  * Create Initial Execution Plan         - 0:00:00.110
+    * Enumerate                           - 0:00:00.096
+      * Concatenation                     - 0:00:00.062
+        * Channel Conversion              - 0:00:00.036
+      * Prune                             - 0:00:00.027
+    * Pick Best Plan                      - 0:00:00.003
+    * Split Stages                        - 0:00:00.006
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.001
+  * Release Resources                     - 0:00:00.000

@@ -54,26 +54,26 @@ INFO  Job - Current execution plan:
 
 
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.333
+* Optimization                            - 0:00:00.335
   * Prepare                               - 0:00:00.082
     * Prune&Isolate                       - 0:00:00.004
     * Transformations                     - 0:00:00.078
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.139
-    * Create OptimizationContext          - 0:00:00.004
+  * Cardinality&Load Estimation           - 0:00:00.141
+    * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.135
-      * Estimate source cardinalities     - 0:00:00.031
-  * Create Initial Execution Plan         - 0:00:00.110
-    * Enumerate                           - 0:00:00.093
+    * Push Estimation                     - 0:00:00.138
+      * Estimate source cardinalities     - 0:00:00.037
+  * Create Initial Execution Plan         - 0:00:00.108
+    * Enumerate                           - 0:00:00.091
       * Concatenation                     - 0:00:00.061
-        * Channel Conversion              - 0:00:00.036
-      * Prune                             - 0:00:00.025
-    * Pick Best Plan                      - 0:00:00.007
-    * Split Stages                        - 0:00:00.004
-* Execution                               - 0:00:07.047
-  * Execution 0                           - 0:00:07.047
-    * Execute                             - 0:00:07.046
+        * Channel Conversion              - 0:00:00.034
+      * Prune                             - 0:00:00.023
+    * Pick Best Plan                      - 0:00:00.006
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:07.205
+  * Execution 0                           - 0:00:07.205
+    * Execute                             - 0:00:07.204
 * Post-processing                         - 0:00:00.000
   * Release Resources                     - 0:00:00.000
 Query3Result(5825025,12495.581999999999,728276,0)

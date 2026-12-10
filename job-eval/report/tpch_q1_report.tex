@@ -1,0 +1,101 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+
+\setlist{itemsep=2pt,topsep=3pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\newcommand{\und}{\textsuperscript{\,u}}
+\newcommand{\ovr}{\textsuperscript{\,o}}
+
+\title{\vspace{-1.3cm}Learned Cost Model in Apache Wayang: TPC-H Q1 Results}
+\author{Apache Wayang Minor Project}
+\date{4 December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\section*{Setup}
+\textbf{Query:} TPC-H Q1 at scale factor 1 scans \texttt{lineitem} (6{,}001{,}215 rows), keeps lines shipped at
+least 90 days before 1 Dec 1998, and aggregates them into 4 groups. Plan: \emph{Load $\rightarrow$ Parse
+$\rightarrow$ Filter $\rightarrow$ Project $\rightarrow$ Aggregate $\rightarrow$ Finalize $\rightarrow$ collect}.
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Cost model & Description \\
+\midrule
+Wayang (shipped) & Wayang's cost model with its default parameters \\
+Wayang (tuned)   & Wayang's cost model with this machine's CPU speed, Spark cores and Spark start-up time \\
+Learned          & Wayang (tuned) + the learned model, trained on server measurements and scaled to this machine \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{1. Estimated vs measured runtime}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lllrrc@{}}
+\toprule
+Platforms allowed & Cost model & Plan picked & Estimate (ms) & Measured (ms) & q-error \\
+\midrule
+Java only    & Wayang (shipped) & Java       & 7{,}978  & 7{,}567 & 1.05\ovr \\
+             & Wayang (tuned)   & Java       & 5{,}392  & 7{,}567 & 1.40\und \\
+             & Learned          & Java       & 1{,}540  & 7{,}567 & \textbf{4.92}\und \\
+\midrule
+Spark only   & Wayang (shipped) & Spark      & 12{,}031 & 2{,}986 & 4.03\ovr \\
+             & Wayang (tuned)   & Spark      & 2{,}351  & 2{,}986 & 1.27\und \\
+             & Learned          & Spark      & 1{,}739  & 2{,}986 & 1.72\und \\
+\midrule
+Java + Spark & Wayang (shipped) & Java       & 7{,}978  & 7{,}489 & 1.07\ovr \\
+             & Wayang (tuned)   & Spark+Java & 2{,}290  & \textbf{2{,}823} & 1.23\und \\
+             & Learned          & Java       & 1{,}540  & 7{,}489 & 4.86\und \\
+\bottomrule
+\end{tabular}
+\caption{q-error $=\max(\text{estimate}/\text{measured},\ \text{measured}/\text{estimate})$; 1 = perfect.
+\textsuperscript{o} = overestimate, \textsuperscript{u} = underestimate.}
+\end{table}
+\vspace{-0.2cm}
+\begin{itemize}
+  \item \textbf{Spark:} the learned model is within 1.7$\times$ of the measured time, close to tuned Wayang (1.27).
+  \item \textbf{Java:} the learned model predicts 1.5\,s for a query that takes 7.6\,s, 4.9$\times$ too low.
+  \item \textbf{Plan choice:} because Java looks cheap, the learned model picks the Java-only plan (7.5\,s). Tuned
+        Wayang picks the Spark+Java plan, which is 2.65$\times$ faster (2.8\,s).
+\end{itemize}
+
+\section*{2. Why the Java estimate is wrong: parsing is not counted}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Q1 operator on Java & \textbf{Measured} & Learned & Wayang (tuned) & Wayang (shipped) \\
+\midrule
+Load lineitem             & 689     & 1{,}302\textsuperscript{\,w} & 1{,}302 & 1{,}927 \\
+\textbf{Parse lineitem}   & \textbf{6{,}099} & \textbf{31} & 1{,}836 & 2{,}719 \\
+Filter by shipdate        & 93      & 24  & 1{,}725 & 2{,}554 \\
+Project attributes        & $\approx$0 & 18 & 1{,}670 & 2{,}472 \\
+Aggregate + finalize      & 355     & 162 & 1{,}765 & 2{,}614 \\
+\midrule
+Whole query               & 7{,}040 & 1{,}541 & 8{,}302 & 12{,}291 \\
+\bottomrule
+\end{tabular}
+\caption{Time per operator in ms. \textsuperscript{w} = operator not covered by the learned model, so Wayang's
+estimate is used.}
+\end{table}
+\vspace{-0.2cm}
+\begin{itemize}
+  \item \textbf{Parsing takes 6.1\,s, 87\% of the query, but the learned model estimates it at 31\,ms}
+        (about 200$\times$ too low).
+\end{itemize}
+
+\end{document}

@@ -14,23 +14,23 @@ DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter by shi
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.181
+* Optimization                            - 0:00:00.187
   * Prepare                               - 0:00:00.028
     * Prune&Isolate                       - 0:00:00.004
     * Transformations                     - 0:00:00.024
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.111
+  * Cardinality&Load Estimation           - 0:00:00.117
     * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.108
-      * Estimate source cardinalities     - 0:00:00.102
-  * Create Initial Execution Plan         - 0:00:00.038
+    * Push Estimation                     - 0:00:00.114
+      * Estimate source cardinalities     - 0:00:00.108
+  * Create Initial Execution Plan         - 0:00:00.037
     * Enumerate                           - 0:00:00.010
       * Concatenation                     - 0:00:00.006
-        * Channel Conversion              - 0:00:00.003
+        * Channel Conversion              - 0:00:00.002
       * Prune                             - 0:00:00.000
     * Pick Best Plan                      - 0:00:00.011
-    * Split Stages                        - 0:00:00.013
+    * Split Stages                        - 0:00:00.012
 * Execution                               - 0:00:00.001
   * Execution 0                           - 0:00:00.001
 * Post-processing                         - 0:00:00.001

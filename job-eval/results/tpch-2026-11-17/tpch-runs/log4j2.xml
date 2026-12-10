@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+  <Appenders><Console name="C" target="SYSTEM_ERR"><PatternLayout pattern="%-5level %c{1} - %msg%n"/></Console></Appenders>
+  <Loggers>
+    <Logger name="org.apache.wayang.core.api.Job" level="info" additivity="false"><AppenderRef ref="C"/></Logger>
+    <Logger name="org.apache.wayang.core.optimizer.enumeration.PlanImplementation" level="debug" additivity="false"><AppenderRef ref="C"/></Logger>
+    <Logger name="org.apache.wayang.core.optimizer.costs.learned" level="info" additivity="false"><AppenderRef ref="C"/></Logger>
+    <Root level="error"><AppenderRef ref="C"/></Root>
+  </Loggers>
+</Configuration>

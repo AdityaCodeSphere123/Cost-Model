@@ -48,6 +48,9 @@ BASE = {
     # plain Wayang: scalar cost model + latent-operator pruning (no Pareto set)
     "wayang.core.optimizer.pruning.strategies": "org.apache.wayang.core.optimizer.enumeration.LatentOperatorPruningStrategy",
     "wayang.core.optimizer.cost.model": "default",
+    # wayang-core-defaults.properties now ships objectives.vector=true, which makes LatentOperatorPruningStrategy
+    # delegate to the Pareto prune: pin it off so every configuration runs the original scalar optimizer.
+    "wayang.core.optimizer.objectives.vector": "false",
     "wayang.java.costs.per-ms": "1.0",
     "wayang.spark.costs.per-ms": "1.0",
     "spark.master": SPARK_MASTER,
@@ -65,6 +68,25 @@ TINY = ("org.apache.wayang.apps.wordcount.WordCountScala", ["exp(wc)", "PLATFORM
 PLATFORM_SETS = ["java", "spark", "java,spark"]
 
 DUR = re.compile(r"(\d+):(\d+):(\d+)\.(\d+)")
+
+# Official TPC-H SF1 answers (Q1 with DELTA = 90: returnflag, linestatus -> sum_qty, count_order;
+# Q3 without LIMIT: number of (orderkey, orderdate, shippriority) groups).
+Q1_ANSWER = {("A", "F"): (37734107, 1478493), ("N", "F"): (991417, 38854),
+             ("N", "O"): (74476040, 2920374), ("R", "F"): (37719753, 1478870)}
+Q3_ROWS = 11620
+Q1_ROW = re.compile(r"ReturnTuple\{L_RETURNFLAG=(\w), L_LINESTATUS=(\w), SUM_QTY=([\d.E]+),.*COUNT_ORDER=(\d+)\}")
+
+
+def check_answer(query, text, log):
+    """Exits if an executed query's result is not the official TPC-H SF1 answer."""
+    if query == "Q1":
+        got = {(f, s): (round(float(q)), int(c)) for f, s, q, c in Q1_ROW.findall(text)}
+        if got != Q1_ANSWER:
+            sys.exit(f"Q1 result differs from the TPC-H SF1 answer: {got} ({log})")
+    elif query == "Q3":
+        rows = parse(text, 0, log)["result_rows"]
+        if rows != Q3_ROWS:
+            sys.exit(f"Q3 returned {rows} groups, expected {Q3_ROWS} ({log})")
 
 
 def ms(text):
@@ -117,6 +139,12 @@ def run(name, main, args, props, platforms):
     text = open(log).read()
     if rc != 0:
         sys.exit(f"{name} failed (rc={rc}); see {log}")
+    if props.get("wayang.core.optimizer.learned-cost-model"):
+        n_models = len(props["wayang.core.optimizer.learned-cost-model"].split(","))
+        if len(re.findall(r"Loaded learned cost model", text)) < n_models:
+            sys.exit(f"{name}: learned cost model not loaded ({log})")
+    if props.get("wayang.core.debug.skipexecution") != "true" and main != TINY[0]:
+        check_answer(name.split("-")[0], text, log)
     return parse(text, wall, log)
 
 

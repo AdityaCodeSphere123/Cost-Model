@@ -3,7 +3,7 @@ INFO  Job - Estimating cardinalities and execution load...
 INFO  LearnedOperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/C-all-data/model.json (trained from runs/C-all-data/model.pt); max relative error vs PyTorch on 64 reference rows: 2.6538978439014023E-6
 INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/C-all-data/model.json (wayang-learned-cost-model/1)
 INFO  Job - Enumerating execution plans...
-INFO  Job - Picked PlanImplementation[[Platform[Apache Spark]], (0:00:02.235 .. 0:00:02.379, p=3.66%), costs=(2,235.00..2,379.00 ~ 3.7%)] as best plan.
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark]], (0:00:02.245 .. 0:00:02.389, p=3.66%), costs=(2,245.00..2,389.00 ~ 3.7%)] as best plan.
 INFO  Job - Compiling execution plan...
 DEBUG PlanImplementation - >>> Regular operators
 DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Load lineitem]: (0:00:00.079 .. 0:00:00.079, p=85.50%)
@@ -16,22 +16,22 @@ DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter by shi
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.236
-  * Prepare                               - 0:00:00.027
-    * Prune&Isolate                       - 0:00:00.003
-    * Transformations                     - 0:00:00.024
+* Optimization                            - 0:00:00.248
+  * Prepare                               - 0:00:00.029
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.025
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.169
-    * Create OptimizationContext          - 0:00:00.003
+  * Cardinality&Load Estimation           - 0:00:00.178
+    * Create OptimizationContext          - 0:00:00.004
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.166
-      * Estimate source cardinalities     - 0:00:00.160
-  * Create Initial Execution Plan         - 0:00:00.035
-    * Enumerate                           - 0:00:00.013
-      * Concatenation                     - 0:00:00.007
+    * Push Estimation                     - 0:00:00.174
+      * Estimate source cardinalities     - 0:00:00.167
+  * Create Initial Execution Plan         - 0:00:00.037
+    * Enumerate                           - 0:00:00.012
+      * Concatenation                     - 0:00:00.005
         * Channel Conversion              - 0:00:00.002
       * Prune                             - 0:00:00.000
-    * Pick Best Plan                      - 0:00:00.007
+    * Pick Best Plan                      - 0:00:00.008
     * Split Stages                        - 0:00:00.005
 * Execution                               - 0:00:00.001
   * Execution 0                           - 0:00:00.001

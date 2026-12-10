@@ -34,17 +34,17 @@ DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter custome
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.575
-  * Prepare                               - 0:00:00.075
-    * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.071
+* Optimization                            - 0:00:00.566
+  * Prepare                               - 0:00:00.070
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.067
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.461
+  * Cardinality&Load Estimation           - 0:00:00.458
     * Create OptimizationContext          - 0:00:00.004
-    * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.457
-      * Estimate source cardinalities     - 0:00:00.027
-  * Create Initial Execution Plan         - 0:00:00.036
+    * Create CardinalityEstimationManager - 0:00:00.001
+    * Push Estimation                     - 0:00:00.453
+      * Estimate source cardinalities     - 0:00:00.028
+  * Create Initial Execution Plan         - 0:00:00.035
     * Enumerate                           - 0:00:00.014
       * Concatenation                     - 0:00:00.007
         * Channel Conversion              - 0:00:00.003

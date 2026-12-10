@@ -29,26 +29,26 @@ SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@26a2f7f9]
 SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
 SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@1f51431]
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.228
-  * Prepare                               - 0:00:00.032
+* Optimization                            - 0:00:00.198
+  * Prepare                               - 0:00:00.031
     * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.028
+    * Transformations                     - 0:00:00.027
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.143
+  * Cardinality&Load Estimation           - 0:00:00.123
     * Create OptimizationContext          - 0:00:00.004
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.139
-      * Estimate source cardinalities     - 0:00:00.133
-  * Create Initial Execution Plan         - 0:00:00.047
-    * Enumerate                           - 0:00:00.014
-      * Concatenation                     - 0:00:00.007
+    * Push Estimation                     - 0:00:00.119
+      * Estimate source cardinalities     - 0:00:00.112
+  * Create Initial Execution Plan         - 0:00:00.041
+    * Enumerate                           - 0:00:00.011
+      * Concatenation                     - 0:00:00.006
         * Channel Conversion              - 0:00:00.003
       * Prune                             - 0:00:00.000
-    * Pick Best Plan                      - 0:00:00.013
-    * Split Stages                        - 0:00:00.014
-* Execution                               - 0:00:03.668
-  * Execution 0                           - 0:00:03.668
-    * Execute                             - 0:00:03.666
+    * Pick Best Plan                      - 0:00:00.011
+    * Split Stages                        - 0:00:00.013
+* Execution                               - 0:00:02.986
+  * Execution 0                           - 0:00:02.986
+    * Execute                             - 0:00:02.984
 * Post-processing                         - 0:00:00.043
   * Release Resources                     - 0:00:00.043
 ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=F, SUM_QTY=991417.0, SUM_BASE_PRICE=1.4875047103799999E9, SUM_DISC_PRICE=1.4130821680540996E9, SUM_CHARGE=1.4696492231943748E9, AVG_QTY=25.516471920522985, AVG_PRICE=38284.4677608483, AVG_DISC=0.05009342667421645, COUNT_ORDER=38854}

@@ -1,7 +1,7 @@
 INFO  Job - Preparing plan...
 INFO  Job - Estimating cardinalities and execution load...
 INFO  Job - Enumerating execution plans...
-INFO  Job - Picked PlanImplementation[[Platform[Apache Spark]], (0:00:02.104 .. 0:00:07.468, p=0.23%), costs=(2,104.00..7,468.00 ~ 0.2%)] as best plan.
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark]], (0:00:02.114 .. 0:00:07.478, p=0.23%), costs=(2,114.00..7,478.00 ~ 0.2%)] as best plan.
 INFO  Job - Compiling execution plan...
 DEBUG PlanImplementation - >>> Regular operators
 DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter orders]: (0:00:00.021 .. 0:00:00.087, p=16.24%)
@@ -25,23 +25,23 @@ DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter custom
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.221
-  * Prepare                               - 0:00:00.034
-    * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.030
+* Optimization                            - 0:00:00.200
+  * Prepare                               - 0:00:00.030
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.027
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.134
-    * Create OptimizationContext          - 0:00:00.003
-    * Create CardinalityEstimationManager - 0:00:00.001
-    * Push Estimation                     - 0:00:00.130
-      * Estimate source cardinalities     - 0:00:00.027
-  * Create Initial Execution Plan         - 0:00:00.048
-    * Enumerate                           - 0:00:00.024
+  * Cardinality&Load Estimation           - 0:00:00.122
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.118
+      * Estimate source cardinalities     - 0:00:00.026
+  * Create Initial Execution Plan         - 0:00:00.045
+    * Enumerate                           - 0:00:00.022
       * Concatenation                     - 0:00:00.008
         * Channel Conversion              - 0:00:00.003
-      * Prune                             - 0:00:00.001
-    * Pick Best Plan                      - 0:00:00.013
-    * Split Stages                        - 0:00:00.005
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.011
+    * Split Stages                        - 0:00:00.004
 * Execution                               - 0:00:00.001
   * Execution 0                           - 0:00:00.001
 * Post-processing                         - 0:00:00.000

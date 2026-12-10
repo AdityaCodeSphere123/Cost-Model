@@ -19,21 +19,21 @@ DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate]: 
 DEBUG PlanImplementation - >>> Glue operators
 DEBUG PlanImplementation - >>> Loops
 INFO  Job - StopWatch results:
-* Optimization                            - 0:00:00.222
-  * Prepare                               - 0:00:00.074
-    * Prune&Isolate                       - 0:00:00.004
-    * Transformations                     - 0:00:00.070
+* Optimization                            - 0:00:00.221
+  * Prepare                               - 0:00:00.071
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.068
     * Sanity                              - 0:00:00.000
-  * Cardinality&Load Estimation           - 0:00:00.115
-    * Create OptimizationContext          - 0:00:00.004
+  * Cardinality&Load Estimation           - 0:00:00.117
+    * Create OptimizationContext          - 0:00:00.003
     * Create CardinalityEstimationManager - 0:00:00.000
-    * Push Estimation                     - 0:00:00.111
-      * Estimate source cardinalities     - 0:00:00.105
-  * Create Initial Execution Plan         - 0:00:00.028
-    * Enumerate                           - 0:00:00.010
-      * Concatenation                     - 0:00:00.005
+    * Push Estimation                     - 0:00:00.114
+      * Estimate source cardinalities     - 0:00:00.108
+  * Create Initial Execution Plan         - 0:00:00.029
+    * Enumerate                           - 0:00:00.011
+      * Concatenation                     - 0:00:00.006
         * Channel Conversion              - 0:00:00.002
-      * Prune                             - 0:00:00.001
+      * Prune                             - 0:00:00.000
     * Pick Best Plan                      - 0:00:00.009
     * Split Stages                        - 0:00:00.005
 * Execution                               - 0:00:00.001

@@ -176,6 +176,8 @@ SOURCES="${SOURCES:-$D_SOURCES}"
 WARMUP="${WARMUP:-$D_WARMUP}"
 REPS="${REPS:-$D_REPS}"
 
+UDF_SEL="${UDF_SEL:-0.9}"       # selectivity of filter UDF-family configs
+UDF_WORDS="${UDF_WORDS:-8}"     # words per row of map UDF-family configs
 RAW="$OUT_DIR/raw.csv"
 LOG="$OUT_DIR/run.log"
 BUILD="$HERE/build"
@@ -212,9 +214,11 @@ resource_flags() { # 4g:G1:all -> JVM flags
 }
 
 # Must match Cfg.configId() in JavaOperatorProfiler.java.
+# op may be an op spec op:udf:work (e.g. map:csv:4: map with the csv UDF family repeated 4 times).
 config_id() { # resource op source rows right_rows keys sel words
-  local s="-"; [[ "$2" == "filter" ]] && s="$7"
-  local rr=0; [[ "$2" == "join" || "$2" == "union" || "$2" == "cartesian" ]] && rr="$5"
+  local base="${2%%:*}"
+  local s="-"; [[ "$base" == "filter" ]] && s="$7"
+  local rr=0; [[ "$base" == "join" || "$base" == "union" || "$base" == "cartesian" ]] && rr="$5"
   echo "$1|$2|$3|r$4|rr$rr|k$6|s$s|w$8"
 }
 
@@ -267,9 +271,13 @@ for res in $RESOURCES; do
   for src in $SOURCES; do
     for op in $OPS; do
       for n in $ROWS; do
-        case "$op" in
+        case "${op%%:*}" in
           filter)
-            for s in $SELS; do add "$res|$op|$src|$n|0|1000|$s|8"; done ;;
+            if [[ "$op" == *:* ]]; then add "$res|$op|$src|$n|0|1000|$UDF_SEL|8"  # UDF families: one selectivity
+            else for s in $SELS; do add "$res|$op|$src|$n|0|1000|$s|8"; done; fi ;;
+          map)
+            if [[ "$op" == *:* ]]; then add "$res|$op|$src|$n|0|1000|0.5|$UDF_WORDS"
+            else for w in $WORDS; do add "$res|$op|$src|$n|0|1000|0.5|$w"; done; fi ;;
           flatmap)
             for w in $FLATMAP_WORDS; do add "$res|$op|$src|$n|0|1000|0.5|$w"; done ;;
           reduceby|groupby|distinct)
@@ -339,9 +347,13 @@ JV=$("$JAVA" -version 2>&1 | head -1 | sed -E 's/.*version "([0-9]+).*/\1/')
 mkdir -p "$OUT_DIR" "$DATA_DIR" "$BUILD"
 CP="$BUILD:$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*"
 
-if [[ ! -f "$BUILD/wayangprof/JavaOperatorProfiler.class" || "$HERE/src/wayangprof/JavaOperatorProfiler.java" -nt "$BUILD/wayangprof/JavaOperatorProfiler.class" ]]; then
+# The UDF cost probe is compiled from Wayang's source, so the profiler measures functions exactly as the optimizer
+# does (and works with a distribution built before the probe existed). $BUILD comes first on the classpath.
+UDF_PROBE_SRC="${UDF_PROBE_SRC:-$HERE/../../wayang/wayang-commons/wayang-core/src/main/java/org/apache/wayang/core/optimizer/costs/learned/UdfCostProbe.java}"
+[[ -f "$UDF_PROBE_SRC" ]] || { echo "UdfCostProbe.java not found at $UDF_PROBE_SRC (set UDF_PROBE_SRC)"; exit 1; }
+if [[ ! -f "$BUILD/wayangprof/JavaOperatorProfiler.class" || "$HERE/src/wayangprof/JavaOperatorProfiler.java" -nt "$BUILD/wayangprof/JavaOperatorProfiler.class" || "$UDF_PROBE_SRC" -nt "$BUILD/wayangprof/JavaOperatorProfiler.class" ]]; then
   say "compiling the profiler"
-  "$JAVAC" -nowarn -d "$BUILD" -cp "$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*" "$HERE/src/wayangprof/JavaOperatorProfiler.java" || exit 1
+  "$JAVAC" -nowarn -d "$BUILD" -cp "$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*" "$HERE/src/wayangprof/JavaOperatorProfiler.java" "$UDF_PROBE_SRC" || exit 1
 fi
 
 PIDRUSAGE=""
@@ -412,6 +424,14 @@ DONE=0; FAILED=0; RESUMED=0
 for entry in "${CONFIGS[@]}"; do
   IFS='|' read -r res op src n rr k s w <<<"$entry"
   DONE=$((DONE + 1))
+  # op spec op:udf:work -> --op op --udf udf --work work
+  UDF_ARGS=()
+  if [[ "$op" == *:* ]]; then
+    IFS=: read -r op_base op_udf op_work <<<"$op"
+    UDF_ARGS=(--udf "$op_udf" --work "${op_work:-1}")
+  else
+    op_base="$op"
+  fi
   if [[ -n "$DEADLINE" ]] && (( $(date +%s) >= DEADLINE )); then
     say "time limit of ${HOURS} h reached; stopping (rerun to continue)"
     break
@@ -437,7 +457,7 @@ for entry in "${CONFIGS[@]}"; do
     -Dlog4j.configurationFile="file://$HERE/log4j2-quiet.xml" \
     -Dwayangprof.cpu="$CPU_MODEL" \
     -cp "$CP" wayangprof.JavaOperatorProfiler \
-    --op "$op" --source "$src" --rows "$n" --right-rows "$right" --keys "$k" --sel "$s" --words "$w" \
+    --op "$op_base" ${UDF_ARGS[@]+"${UDF_ARGS[@]}"} --source "$src" --rows "$n" --right-rows "$right" --keys "$k" --sel "$s" --words "$w" \
     --warmup "$WARMUP" --reps "$REPS" \
     --data-dir "$DATA_DIR" --out "$RAW" --tmp-dir "$OUT_DIR/tmp" \
     ${PIDRUSAGE:+--pidrusage "$PIDRUSAGE"} ${COLD_ARGS[@]+"${COLD_ARGS[@]}"} \

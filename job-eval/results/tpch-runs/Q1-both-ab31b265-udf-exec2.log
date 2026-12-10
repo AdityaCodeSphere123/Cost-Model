@@ -1,0 +1,73 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@78d39a69]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@1da6ee17]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  TwoLayerTimeModel - Two-layer java model: max relative error vs Python on 64 reference rows: 1.4343713509098566E-6; machine factor 1.0
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/udf-local/model.json (wayang-two-layer/1)
+INFO  TwoLayerTimeModel - Two-layer spark model: max relative error vs Python on 64 reference rows: 8.648386870264107E-7; machine factor 0.32672170265060324
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/kaggle-spark-combined/model.json (wayang-two-layer/1)
+INFO  UdfSampler - UDF cost of JavaMap[Parse lineitem]: 1053.0 ns/row (sample of 1000 rows)
+INFO  UdfSampler - UDF cost of JavaFilter[Filter by shipdate]: 2.1 ns/row (sample of 1000 rows)
+INFO  UdfSampler - UDF cost of JavaMap[Project attributes]: 5.5 ns/row (sample of 988 rows)
+INFO  UdfSampler - UDF cost of JavaMap[Finalize aggregation]: NaN ns/row (sample of 0 rows)
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams], Platform[Apache Spark]], (0:00:01.527 .. 0:00:01.549, p=3.66%), costs=(1,527.00..1,549.00 ~ 3.7%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse lineitem]: (0:00:00.015 .. 0:00:00.015, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Finalize aggregation]: (0:00:00.002 .. 0:00:00.002, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project attributes]: (0:00:00.011 .. 0:00:00.011, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate]: (0:00:00.018 .. 0:00:00.018, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Load lineitem]: (0:00:00.064 .. 0:00:00.070, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter by shipdate]: (0:00:00.005 .. 0:00:00.005, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.002 .. 0:00:00.006, p=38.48%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - Estimated execution time of SparkCollect[convert out@SparkMap[Project attributes]]: (0:00:00.008 .. 0:00:00.020, p=65.79%)
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - Current execution plan:
+>>> ExecutionStage[T[SparkTextFileSource[Load lineitem]]]:
+>     SparkTextFileSource[Load lineitem] => RddChannel => SparkMap[Parse lineitem]
+>     SparkMap[Parse lineitem] => RddChannel => SparkFilter[Filter by shipdate]
+>     SparkFilter[Filter by shipdate] => RddChannel => SparkMap[Project attributes]
+>     SparkMap[Project attributes] => RddChannel => SparkCollect[convert out@SparkMap[Project attributes]]
+> Out SparkCollect[convert out@SparkMap[Project attributes]] => CollectionChannel
+
+>>> ExecutionStage[T[JavaReduceBy[Aggregate]]]:
+> In  CollectionChannel => JavaReduceBy[Aggregate]
+> Out JavaReduceBy[Aggregate] => CollectionChannel
+
+>>> ExecutionStage[T[JavaMap[Finalize aggregation]]]:
+> In  CollectionChannel => JavaMap[Finalize aggregation]
+>     JavaMap[Finalize aggregation] => StreamChannel => JavaLocalCallbackSink[collect()]
+
+
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.794
+  * Prepare                               - 0:00:00.057
+    * Prune&Isolate                       - 0:00:00.002
+    * Transformations                     - 0:00:00.055
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.686
+    * Create OptimizationContext          - 0:00:00.003
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.683
+      * Estimate source cardinalities     - 0:00:00.329
+  * Create Initial Execution Plan         - 0:00:00.046
+    * Enumerate                           - 0:00:00.038
+      * Concatenation                     - 0:00:00.023
+        * Channel Conversion              - 0:00:00.018
+      * Prune                             - 0:00:00.010
+    * Pick Best Plan                      - 0:00:00.002
+    * Split Stages                        - 0:00:00.003
+* Execution                               - 0:00:02.893
+  * Execution 0                           - 0:00:02.893
+    * Execute                             - 0:00:02.892
+* Post-processing                         - 0:00:00.025
+  * Release Resources                     - 0:00:00.025
+ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=O, SUM_QTY=7.447604E7, SUM_BASE_PRICE=1.1170172969773557E11, SUM_DISC_PRICE=1.0611823030761223E11, SUM_CHARGE=1.1036704387249208E11, AVG_QTY=25.50222676958499, AVG_PRICE=38249.11798890675, AVG_DISC=0.04999658605362673, COUNT_ORDER=2920374}
+ReturnTuple{L_RETURNFLAG=R, L_LINESTATUS=F, SUM_QTY=3.7719753E7, SUM_BASE_PRICE=5.656804138090447E10, SUM_DISC_PRICE=5.374129268460378E10, SUM_CHARGE=5.588961911982966E10, AVG_QTY=25.50579361269077, AVG_PRICE=38250.85462610268, AVG_DISC=0.050009405829983596, COUNT_ORDER=1478870}
+ReturnTuple{L_RETURNFLAG=A, L_LINESTATUS=F, SUM_QTY=3.7734107E7, SUM_BASE_PRICE=5.65865544007299E10, SUM_DISC_PRICE=5.375825713486514E10, SUM_CHARGE=5.590906522282561E10, AVG_QTY=25.522005853257337, AVG_PRICE=38273.1297346216, AVG_DISC=0.04998529583825443, COUNT_ORDER=1478493}
+ReturnTuple{L_RETURNFLAG=N, L_LINESTATUS=F, SUM_QTY=991417.0, SUM_BASE_PRICE=1.4875047103799965E9, SUM_DISC_PRICE=1.413082168054104E9, SUM_CHARGE=1.4696492231943603E9, AVG_QTY=25.516471920522985, AVG_PRICE=38284.467760848216, AVG_DISC=0.05009342667419324, COUNT_ORDER=38854}

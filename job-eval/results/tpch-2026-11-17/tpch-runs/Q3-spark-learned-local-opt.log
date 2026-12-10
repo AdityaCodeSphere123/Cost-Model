@@ -1,0 +1,50 @@
+INFO  Job - Preparing plan...
+INFO  Job - Estimating cardinalities and execution load...
+INFO  LearnedOperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/C-all-data/model.json (trained from runs/C-all-data/model.pt); max relative error vs PyTorch on 64 reference rows: 2.6538978439014023E-6
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/C-all-data/model.json (wayang-learned-cost-model/1)
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Apache Spark]], (0:00:06.437 .. 0:00:06.644, p=0.23%), costs=(6,437.00..6,644.00 ~ 0.2%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter orders]: (0:00:00.002 .. 0:00:00.002, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of SparkJoin[Join customers with orders]: (0:00:00.464 .. 0:00:00.464, p=3.44%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse customers]: (0:00:00.001 .. 0:00:00.001, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read customers]: (0:00:00.014 .. 0:00:00.014, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkLocalCallbackSink[collect()]: (0:00:00.027 .. 0:00:00.234, p=9.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project CO-line-item join product]: (0:00:00.095 .. 0:00:00.095, p=0.91%)
+DEBUG PlanImplementation - Estimated execution time of SparkJoin[Join CO with line items]: (0:00:02.305 .. 0:00:02.305, p=0.78%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read line items]: (0:00:00.056 .. 0:00:00.056, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse line items]: (0:00:00.043 .. 0:00:00.043, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkReduceBy[Aggregate revenue]: (0:00:01.938 .. 0:00:01.938, p=0.23%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project customer-order join product]: (0:00:00.024 .. 0:00:00.024, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Parse orders]: (0:00:00.011 .. 0:00:00.011, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project orders]: (0:00:00.008 .. 0:00:00.008, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project customers]: (0:00:00.001 .. 0:00:00.001, p=17.69%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter line items]: (0:00:00.009 .. 0:00:00.009, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of SparkMap[Project line items]: (0:00:00.032 .. 0:00:00.032, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of SparkTextFileSource[Read orders]: (0:00:00.014 .. 0:00:00.014, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of SparkFilter[Filter customers]: (0:00:00.001 .. 0:00:00.001, p=17.87%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.257
+  * Prepare                               - 0:00:00.030
+    * Prune&Isolate                       - 0:00:00.003
+    * Transformations                     - 0:00:00.027
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.190
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:00.186
+      * Estimate source cardinalities     - 0:00:00.027
+  * Create Initial Execution Plan         - 0:00:00.034
+    * Enumerate                           - 0:00:00.014
+      * Concatenation                     - 0:00:00.008
+        * Channel Conversion              - 0:00:00.005
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.008
+    * Split Stages                        - 0:00:00.004
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000

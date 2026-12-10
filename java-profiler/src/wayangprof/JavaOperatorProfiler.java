@@ -26,6 +26,7 @@ import org.apache.wayang.core.optimizer.cardinality.CardinalityEstimate;
 import org.apache.wayang.core.optimizer.costs.LoadEstimate;
 import org.apache.wayang.core.optimizer.costs.LoadProfile;
 import org.apache.wayang.core.optimizer.costs.TimeEstimate;
+import org.apache.wayang.core.optimizer.costs.learned.UdfCostProbe;
 import org.apache.wayang.core.plan.executionplan.ExecutionPlan;
 import org.apache.wayang.core.plan.executionplan.ExecutionTask;
 import org.apache.wayang.core.plan.wayangplan.ExecutionOperator;
@@ -701,7 +702,9 @@ public final class JavaOperatorProfiler {
         String resource = "default";     // label of the JVM resource setting (heap, GC, cores), set by the runner
         String tag = "";
         boolean estimateOnly = false;    // only write Wayang's estimates for both plans to --out, run nothing
-        long work = 1000;                // test operators: burn = loop iterations per row, sleep = microseconds per row
+        long work = 1000;                // test operators: burn = loop iterations per row, sleep = microseconds per row;
+                                         // UDF families (--udf): how many times the family's work is repeated per row
+        String udf = "plain";            // function family of map/filter/flatmap, see rowWork()
         // Extra warm-up runs (no measurements) until each plan has read this many input rows, so small
         // configs are measured with JIT-compiled code too. At most maxExtraWarmup runs or 10 s.
         long minWarmupRows = 3_000_000;
@@ -712,8 +715,13 @@ public final class JavaOperatorProfiler {
             return BINARY.contains(this.op);
         }
 
+        /** op, or op:udf:work for a UDF family, e.g. map:csv:4. */
+        String opSpec() {
+            return this.udf.equals("plain") ? this.op : this.op + ":" + this.udf + ":" + this.work;
+        }
+
         String configId() {
-            return String.format("%s|%s|%s|r%d|rr%d|k%d|s%s|w%d", this.resource, this.op, this.source, this.rows,
+            return String.format("%s|%s|%s|r%d|rr%d|k%d|s%s|w%d", this.resource, this.opSpec(), this.source, this.rows,
                     this.binary() ? this.rightRows : 0, this.keys,
                     this.op.equals("filter") ? Double.toString(this.sel) : "-", this.words);
         }
@@ -743,6 +751,7 @@ public final class JavaOperatorProfiler {
                 case "--tag": c.tag = v; i++; break;
                 case "--estimate-only": c.estimateOnly = true; break;
                 case "--work": c.work = Long.parseLong(v); i++; break;
+                case "--udf": c.udf = v; i++; break;
                 case "--min-warmup-rows": c.minWarmupRows = Long.parseLong(v); i++; break;
                 case "--max-extra-warmup": c.maxExtraWarmup = Integer.parseInt(v); i++; break;
                 case "--spin-up-ms": c.spinUpMs = Long.parseLong(v); i++; break;
@@ -753,6 +762,14 @@ public final class JavaOperatorProfiler {
         if (!NAMES.containsKey(c.op)) {
             System.err.println("Unknown operator: " + c.op);
             usage();
+            System.exit(2);
+        }
+        if (!UDFS.contains(c.udf)) {
+            System.err.println("--udf must be one of " + UDFS);
+            System.exit(2);
+        }
+        if (!c.udf.equals("plain") && !UDF_OPS.contains(c.op)) {
+            System.err.println("--udf only applies to " + UDF_OPS);
             System.exit(2);
         }
         if (!c.source.equals("text") && !c.source.equals("collection")) {
@@ -847,7 +864,128 @@ public final class JavaOperatorProfiler {
         return max;
     }
 
+    // ------------------------------------------------------------------------------------------
+    // UDF families: functions that do realistic per-row work, so the data covers cheap and expensive
+    // functions. Their cost per row is measured on a sample (UdfCostProbe) and written as udf_ns_per_row.
+    // ------------------------------------------------------------------------------------------
+
+    static final List<String> UDFS = List.of("plain", "csv", "date", "regex", "split", "burn");
+    static final Set<String> UDF_OPS = Set.of("map", "filter", "flatmap");
+
+    /** Not final, so the JIT cannot prove that a comparison with it is always false and drop the work. */
+    static long NEVER = Long.MIN_VALUE;
+
+    static final java.util.regex.Pattern WORD_RE = java.util.regex.Pattern.compile("([a-e])[a-z]*([aeiou])[a-z]{2,}");
+
+    /** The per-row work of one UDF family. */
+    interface RowWork extends java.util.function.ToLongFunction<Row>, Serializable {
+    }
+
+    /** yyyy-mm-dd for a number, in 1992-1998 like the TPC-H dates. */
+    static String date(long x) {
+        long y = 1992 + Math.floorMod(x, 7), m = 1 + Math.floorMod(x / 7, 12), d = 1 + Math.floorMod(x / 84, 28);
+        return y + (m < 10 ? "-0" : "-") + m + (d < 10 ? "-0" : "-") + d;
+    }
+
+    /**
+     * Work of a UDF family, repeated {@code work} times per row; the result depends on the row so it cannot be
+     * hoisted. csv: write the row as a |-separated line with a date and parse it back, as a TPC-H parse map does.
+     * date: parse a date string and do calendar arithmetic (GregorianCalendar, as the TPC-H examples do). regex: find
+     * matching words in the text. split: split the text into words and upper-case them. burn: CPU loop of work
+     * iterations (not repeated).
+     */
+    static RowWork rowWork(String udf, long work) {
+        final int n = (int) work;
+        switch (udf) {
+            case "csv":
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        String line = r.id + "|" + r.key + "|" + r.value + "|" + date(r.id + i) + "|" + r.text;
+                        String[] f = line.split("\\|");
+                        String[] ymd = f[3].split("-");
+                        h += Long.parseLong(f[0]) + Integer.parseInt(f[1]) + (long) Double.parseDouble(f[2])
+                                + Integer.parseInt(ymd[0]) * 372 + Integer.parseInt(ymd[1]) * 31 + Integer.parseInt(ymd[2])
+                                + f[4].length();
+                    }
+                    return h;
+                };
+            case "date":
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        String[] ymd = date(r.id + r.key + i).split("-");
+                        java.util.GregorianCalendar cal = new java.util.GregorianCalendar(
+                                Integer.parseInt(ymd[0]), Integer.parseInt(ymd[1]) - 1, Integer.parseInt(ymd[2]));
+                        cal.add(java.util.Calendar.DAY_OF_MONTH, 90);
+                        h += cal.getTimeInMillis();
+                    }
+                    return h;
+                };
+            case "regex":
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        java.util.regex.Matcher m = WORD_RE.matcher(r.text);
+                        while (m.find()) h += m.end() + i;
+                    }
+                    return h;
+                };
+            case "split":
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        for (String w : r.text.split(" ")) h += w.toUpperCase().hashCode();
+                    }
+                    return h;
+                };
+            case "burn":
+                return r -> {
+                    burn(work);
+                    return BURN_SINK ^ r.id;
+                };
+            default:
+                throw new IllegalArgumentException(udf);
+        }
+    }
+
+    /** The per-row function of a map/filter/flatmap operator, as Wayang's Java operator calls it (null for others). */
+    static java.util.function.Function<Object, Object> udfOf(Operator op) {
+        if (op instanceof MapOperator) {
+            return ((MapOperator) op).getFunctionDescriptor().getJavaImplementation();
+        }
+        if (op instanceof FilterOperator) {
+            return UdfCostProbe.ofPredicate(((FilterOperator) op).getPredicateDescriptor().getJavaImplementation());
+        }
+        if (op instanceof FlatMapOperator) {
+            return UdfCostProbe.ofFlatMap(((FlatMapOperator) op).getFunctionDescriptor().getJavaImplementation());
+        }
+        return null;
+    }
+
     static Operator unaryOperator(Cfg c, Path sinkFile) {
+        if (!c.udf.equals("plain")) {
+            final RowWork w = rowWork(c.udf, c.work);
+            switch (c.op) {
+                case "map":
+                    return new MapOperator<Row, Row>(r -> {
+                        long h = w.applyAsLong(r);
+                        return new Row(r.id, r.key, r.value + (h == NEVER ? 1.0 : 0.0), r.text);
+                    }, Row.class, Row.class);
+                case "filter": {
+                    // & and not &&: the work is done for every row, and the selectivity stays exactly --sel.
+                    final int threshold = (int) Math.round(c.sel * c.keys);
+                    return new FilterOperator<Row>(r -> (w.applyAsLong(r) != NEVER) & (r.key < threshold), Row.class);
+                }
+                case "flatmap":
+                    return new FlatMapOperator<Row, String>(r -> {
+                        long h = w.applyAsLong(r);
+                        return h == NEVER ? List.of() : Arrays.asList(r.text.split(" "));
+                    }, Row.class, String.class);
+                default:
+                    throw new IllegalArgumentException(c.op);
+            }
+        }
         switch (c.op) {
             case "map":
                 return new MapOperator<Row, Row>(r -> new Row(r.id, r.key, r.value * 1.0001 + 1.0, r.text), Row.class, Row.class);
@@ -935,6 +1073,28 @@ public final class JavaOperatorProfiler {
             x ^= x << 17;
         }
         BURN_SINK = x;
+    }
+
+    /**
+     * Wall ns per call of the operator's own function on the first UdfCostProbe.SAMPLE_ROWS input rows, measured
+     * exactly as Wayang's optimizer measures it (UdfCostProbe); empty for operators without a per-row function.
+     */
+    static Object udfNsPerRow(Cfg c, Inputs in, Path sinkFile) throws IOException {
+        if (c.binary()) return null;
+        java.util.function.Function<Object, Object> udf = udfOf(unaryOperator(c, sinkFile));
+        if (udf == null) return null;
+        List<Row> sample = new ArrayList<>();
+        if (in.leftUrl != null) {
+            try (BufferedReader br = Files.newBufferedReader(Paths.get(java.net.URI.create(in.leftUrl)))) {
+                String line;
+                while (sample.size() < UdfCostProbe.SAMPLE_ROWS && (line = br.readLine()) != null) sample.add(Row.parse(line));
+            }
+        } else {
+            sample.addAll(in.leftRows.subList(0, Math.min(UdfCostProbe.SAMPLE_ROWS, in.leftRows.size())));
+        }
+        double ns = UdfCostProbe.nsPerCall(udf, sample);
+        System.err.printf("[wayangprof] %s  UDF cost %.1f ns/row (sample of %d rows)%n", c.configId(), ns, sample.size());
+        return Double.isNaN(ns) ? null : ns;
     }
 
     /** CPU nanoseconds of one burn(n), measured on this thread after warm-up: the expected cost per row. */
@@ -1452,7 +1612,9 @@ public final class JavaOperatorProfiler {
         env.put("os_probe", os.kind());
         env.put("spin_up_ms", c.spinUpMs);
         if (c.op.equals("burn")) env.put("burn_calibrated_ns_per_row", burnCalibration(c.work));
-        if (c.op.equals("burn") || c.op.equals("sleep")) env.put("work", c.work);
+        if (c.op.equals("burn") || c.op.equals("sleep") || !c.udf.equals("plain")) env.put("work", c.work);
+        env.put("udf", c.udf);
+        env.put("udf_ns_per_row", udfNsPerRow(c, in, sinkFile));
 
         System.err.printf("[wayangprof] %s  warmup=%d reps=%d  os_probe=%s  measured=%s%n",
                 c.configId(), c.warmup, c.reps, os.kind(), measured);

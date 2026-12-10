@@ -1,0 +1,174 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage[colorlinks=true,linkcolor=blue!50!black]{hyperref}
+
+\setlist{itemsep=1pt,topsep=2pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\newcommand{\und}{\textsuperscript{\,u}}
+\newcommand{\ovr}{\textsuperscript{\,o}}
+
+\title{\vspace{-1.2cm}Learned Cost Models in Apache Wayang: TPC-H Q1 and Q3 Results}
+\author{Apache Wayang Minor Project}
+\date{Run: 6 December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\section*{What we did}
+We plugged the trained cost-model weights into Wayang's optimizer, where they replace Wayang's time estimate for
+every operator they were trained on, and ran TPC-H \textbf{Q1} (one scan of \texttt{lineitem}, filter, aggregate
+into 4 groups) and \textbf{Q3} (customer $\bowtie$ orders $\bowtie$ lineitem, revenue per order, 11{,}620 groups)
+at scale factor 1 on plain Wayang (scalar optimizer, no Pareto). Each query was optimised with four cost
+configurations and three platform settings (Java only, Spark only, both allowed); every distinct plan was then run
+3 times after a warm-up and the median measured. Machine: Apple M4 Pro, 12 cores, Java 17 with a 4\,GB heap,
+Spark 3.5 in local mode with 12 task slots.
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Configuration & Meaning \\
+\midrule
+Wayang (shipped) & Wayang's cost model with its default parameters \\
+Wayang (tuned)   & Wayang's cost model with this machine's CPU speed, Spark cores and Spark start-up (1.4\,s) \\
+Kaggle           & Tuned + the two-layer models trained on server data, scaled to this Mac (Java 0.52, Spark 0.33) \\
+Kaggle (uncal.)  & As Kaggle, without the scaling \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Correctness checks (all passed).} Both Kaggle models load in every run that uses them, and Wayang's Java
+code reproduces the Python models to within $10^{-6}$ relative error. The learned per-operator times add
+up exactly to the plan estimate the optimizer compares. Every run returned the official TPC-H SF1 answer, and
+every executed plan was the plan the optimizer picked.
+
+\section*{1. Estimate accuracy}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Configuration & Q1 Java & Q1 Spark & Q3 Java & Q3 Spark & \textbf{Median} \\
+\midrule
+Wayang (shipped)  & 1.05\ovr & 4.03\ovr & 2.64\ovr & 4.74\ovr & 3.33 \\
+Wayang (tuned)    & 1.40\und & 1.27\und & 1.79\ovr & 1.25\und & \textbf{1.34} \\
+Kaggle            & 4.92\und & 1.72\und & 1.33\und & \textbf{1.09}\und & 1.52 \\
+Kaggle (uncal.)   & 4.32\und & 1.41\und & 1.22\ovr & 2.14\ovr & 1.77 \\
+\midrule
+Measured runtime  & 7.57\,s & 2.99\,s & 7.27\,s & 4.98\,s & \\
+\bottomrule
+\end{tabular}
+\caption{q-error $=\max(\text{estimate}/\text{measured},\ \text{measured}/\text{estimate})$ for the single-platform
+plans (1 = perfect). \textsuperscript{o} = overestimate, \textsuperscript{u} = underestimate.}
+\end{table}
+\vspace{-0.3cm}
+\begin{itemize}
+  \item \textbf{Wayang tuned to this machine is the most accurate overall} (median 1.34). With its shipped
+        parameters Wayang overestimates Spark 4--5$\times$ (it assumes 2 Spark cores and a 4.5\,s start-up).
+  \item \textbf{On Spark the learned models are as good as tuned Wayang}; the Kaggle model gives the best estimate of
+        the run (Q3 Spark, 1.09).
+  \item \textbf{On Java the learned models underestimate Q1} by 4.3--4.9$\times$ (predicting 1.5--1.8\,s for a
+        7.6\,s query). On Q3 Java they are close (1.22--1.33), because the joins and the aggregate dominate.
+\end{itemize}
+
+\section*{2. Plan chosen when Java and Spark are both allowed}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Configuration & Q1 plan & Q1 measured & Q3 plan & Q3 measured \\
+\midrule
+Wayang (shipped) & Java       & 7.5\,s (2.65$\times$) & Java       & 7.3\,s (1.47$\times$) \\
+Wayang (tuned)   & Spark+Java & \textbf{2.8\,s (1.00$\times$)} & Spark+Java & 7.4\,s (1.49$\times$)$^{*}$ \\
+Kaggle           & Java       & 7.5\,s (2.65$\times$) & Spark+Java & 6.0\,s (1.20$\times$) \\
+Kaggle (uncal.)  & Java       & 7.5\,s (2.65$\times$) & Spark+Java & \textbf{5.7\,s (1.15$\times$)} \\
+\bottomrule
+\end{tabular}
+\caption{Measured runtime of the picked plan; in brackets, how much slower it is than the fastest plan measured for
+that query (Q1: 2.8\,s, Q3: 5.0\,s Spark only). $^{*}$Noisy: 6.1--8.0\,s across runs, 4.6\,s in an earlier run.}
+\end{table}
+\vspace{-0.3cm}
+\begin{itemize}
+  \item \textbf{Q1:} only tuned Wayang picks the fast Spark+Java plan. Because the learned models think Java takes
+        only 1.5--1.8\,s, they both pick the Java-only plan, which is 2.65$\times$ slower.
+  \item \textbf{Q3:} the Kaggle models pick better plans (5.7--6.0\,s) than both Wayang configurations
+        (7.3--7.4\,s). No configuration found the fastest plan (Spark only, 5.0\,s).
+\end{itemize}
+
+\section*{3. Why the learned models miss on Java}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Q1 operator on Java (6M rows) & Wayang (shipped) & Wayang (tuned) & Kaggle \\
+\midrule
+Load lineitem (source)   & 1927 & 1302 & 1302\textsuperscript{\,w} \\
+Parse lineitem (map)     & 2719 & 1836 & \textbf{31} \\
+Filter by shipdate       & 2554 & 1725 & \textbf{24} \\
+Project attributes (map) & 2472 & 1670 & \textbf{18} \\
+Aggregate (reduceBy)     & 2365 & 1597 & 160 \\
+Finalize aggregation     &  249 &  168 &   2 \\
+\texttt{collect()}       &    5 &    4 &   4\textsuperscript{\,w} \\
+\bottomrule
+\end{tabular}
+\caption{Estimated time per operator in ms. \textsuperscript{w} = not covered by the model, Wayang's estimate kept.
+The whole query measures 7.6\,s.}
+\end{table}
+\vspace{-0.3cm}
+\begin{itemize}
+  \item The learned models price parsing, filtering and projecting 6 million rows at 18--31\,ms, about
+        5\,ns per row. In the profiler that produced their training data, \texttt{map} does one multiply-add per row
+        and \texttt{filter} one integer comparison, and the model has no input describing how expensive a UDF is.
+        TPC-H's parse step splits text and parses dates and decimals, which costs far more.
+  \item Spark is less affected because the work is spread over 12 task slots and the start-up, joins and shuffles,
+        which the models learned well, make up more of the runtime.
+  \item The models also only see Wayang's estimated row counts, which can be far off (about 350{,}000 groups
+        for Q1's aggregate instead of 4).
+\end{itemize}
+
+\section*{4. All results}
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}llllrrc@{}}
+\toprule
+Query & Allowed & Configuration & Picked & Estimate (ms) & Measured (ms) & q-error \\
+\midrule
+Q1 & Java  & Wayang (shipped) / (tuned)      & Java & 7{,}978 / 5{,}392 & 7{,}567 & 1.05\ovr{} / 1.40\und \\
+Q1 & Java  & Kaggle / Kaggle uncal.          & Java & 1{,}540 / 1{,}754 & 7{,}567 & 4.92 / 4.32\und \\
+Q1 & Spark & Wayang (shipped) / (tuned)      & Spark & 12{,}031 / 2{,}351 & 2{,}986 & 4.03\ovr{} / 1.27\und \\
+Q1 & Spark & Kaggle / Kaggle uncal.          & Spark & 1{,}739 / 2{,}113 & 2{,}986 & 1.72 / 1.41\und \\
+Q1 & Both  & Wayang (shipped)               & Java & 7{,}978 & 7{,}489 & 1.07\ovr \\
+Q1 & Both  & Wayang (tuned)                 & Spark+Java & 2{,}290 & 2{,}823 & 1.23\und \\
+Q1 & Both  & Kaggle / Kaggle uncal.          & Java & 1{,}540 / 1{,}754 & 7{,}489 & 4.86 / 4.27\und \\
+\midrule
+Q3 & Java  & Wayang (shipped) / (tuned)      & Java & 19{,}195 / 12{,}981 & 7{,}271 & 2.64 / 1.79\ovr \\
+Q3 & Java  & Kaggle / Kaggle uncal.          & Java & 5{,}466 / 8{,}904 & 7{,}271 & 1.33\und{} / 1.22\ovr \\
+Q3 & Spark & Wayang (shipped) / (tuned)      & Spark & 23{,}603 / 3{,}976 & 4{,}978 & 4.74\ovr{} / 1.25\und \\
+Q3 & Spark & Kaggle / Kaggle uncal.          & Spark & 4{,}572 / 10{,}628 & 4{,}978 & 1.09\und{} / 2.14\ovr \\
+Q3 & Both  & Wayang (shipped)               & Java & 19{,}195 & 7{,}334 & 2.62\ovr \\
+Q3 & Both  & Wayang (tuned)                 & Spark+Java & 3{,}905 & 7{,}429 & 1.90\und \\
+Q3 & Both  & Kaggle                         & Spark+Java & 4{,}258 & 5{,}994 & 1.41\und \\
+Q3 & Both  & Kaggle (uncal.)                & Spark+Java & 8{,}605 & 5{,}733 & 1.50\ovr \\
+\bottomrule
+\end{tabular}}
+\caption{Every query, platform setting and configuration. Measured = median of 3 runs after a warm-up.}
+\end{table}
+
+\vspace{-0.3cm}
+\section*{Conclusion}
+The weights work inside Wayang and are accurate where they were trained on realistic work (Spark, joins,
+aggregates, scans), but they underestimate Java maps and filters with real UDFs, which leads to a slow plan for Q1.
+The next step is to profile realistic UDFs (text, date and decimal parsing) and give the model a UDF-cost feature;
+until then, the learned model should be used for Spark operators, joins, aggregates and scans only.
+
+\end{document}

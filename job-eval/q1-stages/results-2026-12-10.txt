@@ -1,0 +1,10 @@
+Q1 on Wayang Java, stage by stage (run 2026-12-10, M4 Pro on battery, -Xms4g -Xmx4g G1, TPC-H SF1 lineitem_q1.csv)
+Same conditions as the UDF-feature test (results/tpch_q1_udf.csv). Each prefix ends in count(); 1 warm-up + 3 runs; medians.
+
+stage                 median ms   all runs (ms)
+read                       480   [452, 480, 485]   (adds 480 ms)
++parse                    4614   [4624, 4614, 4588]   (adds 4134 ms)
++filter                   4614   [4602, 4638, 4614]   (adds 0 ms)
++project                  4479   [4444, 4479, 4490]   (adds -135 ms)
++aggregate                4762   [4780, 4739, 4762]   (adds 283 ms)
+full Q1 (collect)         4736   [4792, 4719, 4736]   (adds -26 ms)

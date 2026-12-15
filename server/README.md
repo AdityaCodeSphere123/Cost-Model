@@ -9,7 +9,9 @@ internet; nothing needs root except the one-time Kubernetes setup below.
 # found as ../wayang next to Cost-Model, or ~/wayang, or set WAYANG_SRC=<folder>
 cd ~
 git clone https://github.com/AdityaCodeSphere123/Cost-Model.git && cd Cost-Model/server   # later: git pull
-./k8s-check.sh      # first, ~10-15 min: Kubernetes + Spark on it end to end -> must end with PASSED
+./server-info.sh    # ~5 min: every server detail for the paper -> ~/server-info/server-info.txt, and this
+                    # machine's Wayang cost settings -> wayang-server.properties (the collection uses them)
+./k8s-check.sh      # then, ~10-15 min: Kubernetes + Spark on it end to end -> must end with PASSED
 ./start.sh --until "2026-12-23 09:00" --out ~/collect --plan "java=1x2" --lanes-hours 3 --k8s-hours 3
 ```
 

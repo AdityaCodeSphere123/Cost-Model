@@ -615,6 +615,18 @@ import sys; p=sys.argv[1]; b=open(p,'rb').read(); c=b.rfind(b'\n')+1; open(p,'r+
     export JAVA_EXTRA="${JAVA_EXTRA:-} -Dwayangprof.raplPath=/nonexistent/rapl-off-while-lanes-share-the-package"
     say "energy (RAPL) not recorded: $n_lanes lanes share the CPU package"
   fi
+  # Wayang's cost settings measured on this machine (server-info.sh -> measure-wayang-params.sh): Wayang's estimates
+  # then use this machine's clock and disk speed instead of Wayang's defaults. The copy in RUN is kept, so a restart
+  # uses the same settings as the rows already collected. Every row records the settings used (wayang_cpu_mhz, ...).
+  if [[ ! -s "$RUN/wayang.properties" && -s "$HERE/wayang-server.properties" ]]; then
+    cp "$HERE/wayang-server.properties" "$RUN/wayang.properties"
+  fi
+  if [[ -s "$RUN/wayang.properties" ]]; then
+    export JAVA_EXTRA="${JAVA_EXTRA:-} -Dwayang.configuration=file://$RUN/wayang.properties"
+    say "Wayang cost settings of this machine: $RUN/wayang.properties ($(grep -E '^wayang\.(java|spark)\.cpu\.mhz' "$RUN/wayang.properties" | tr -s ' ' | paste -sd ' ' -))"
+  else
+    say "Wayang cost settings: Wayang's defaults (no $HERE/wayang-server.properties: run ./server-info.sh first)"
+  fi
   # One lane: every config already runs alone, there is nothing to compare.
   (( n_lanes > 1 )) && calibrate_alone
 

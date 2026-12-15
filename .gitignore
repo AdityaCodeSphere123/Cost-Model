@@ -18,3 +18,4 @@ start.log
 .start.pid
 .collect-*.log
 wayang-build.log
+server/wayang-server.properties

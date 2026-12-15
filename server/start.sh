@@ -69,6 +69,11 @@ fi
 # ---- 2. check every dependency (offline) -----------------------------------------------------------------------
 say "2/4 dependency check"
 "$HERE/check-deps.sh" ${K8S_OPT[@]+"${K8S_OPT[@]}"} --out "$OUT" || fail "dependencies missing (FAIL lines above): fix them, then ./start.sh again (--skip-prepare if prepare.sh has run)"
+if [[ ! -s "$HERE/wayang-server.properties" && ! -s "$OUT/wayang.properties" ]]; then
+  echo "NOTE: no wayang-server.properties: Wayang's estimates will use Wayang's default settings, not this machine's."
+  echo "      For this machine's settings: Ctrl-C now, run ./server-info.sh (~5 min), then ./start.sh again. Continuing in 30 s."
+  sleep 30
+fi
 say "everything is installed and local: the internet can be disconnected from now on"
 
 # ---- 3 + 4. test and collection, detached ----------------------------------------------------------------------

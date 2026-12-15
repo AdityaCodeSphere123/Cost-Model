@@ -6,7 +6,7 @@
 #   ./k8s/build-image.sh --no-load     # only build
 #
 # What it does:
-#   1. pulls docker.io/apache/spark:3.5.7-scala2.12-java17-ubuntu and checks its Spark version matches the driver's jars;
+#   1. pulls docker.io/apache/spark:<driver's Spark version>-scala2.12-java17-ubuntu and checks its Spark version matches the driver's jars;
 #   2. image jars = the driver's Spark jars (bundle spark-jars/) + the base image's jars the driver does not have
 #      (spark-kubernetes, the Kubernetes client); those extra jars are also copied to k8s/driver-jars/, which run-k8s.sh
 #      puts on the driver's classpath: driver and executors then run the very same jars;
@@ -16,7 +16,6 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVER="$(cd "$HERE/.." && pwd)"
-BASE="${BASE_IMAGE:-docker.io/apache/spark:3.5.7-scala2.12-java17-ubuntu}"
 LOAD=1
 [[ "${1:-}" == "--no-load" ]] && LOAD=0
 say() { echo "[$(date '+%F %T')] build-image: $*"; }
@@ -34,6 +33,11 @@ elif [[ -s "$CM_DIR/spark-profiler/build/spark-classpath.txt" ]]; then
   IFS=: read -r -a DRIVER_JARS <"$CM_DIR/spark-profiler/build/spark-classpath.txt"
 fi
 (( ${#DRIVER_JARS[@]} > 10 )) || fail "the driver's Spark jars were not found (bundle spark-jars/ or SPARK_JARS)"
+# The base image has the same Spark version as the driver's jars (Wayang's pom decides it, e.g. 3.5.8).
+SPARK_DRIVER_V=$(printf '%s\n' "${DRIVER_JARS[@]}" | sed -n 's#.*/spark-core_2\.12-\([0-9][0-9.]*\)\.jar$#\1#p' | head -1)
+[[ -n "$SPARK_DRIVER_V" ]] || fail "spark-core_2.12 is not among the driver's jars"
+BASE="${BASE_IMAGE:-docker.io/apache/spark:${SPARK_DRIVER_V}-scala2.12-java17-ubuntu}"
+say "driver Spark $SPARK_DRIVER_V -> base image $BASE"
 
 # ---- container tool ---------------------------------------------------------------------------------------
 B="${BUILDER:-}"

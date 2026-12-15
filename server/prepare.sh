@@ -105,8 +105,18 @@ if [[ -z "${WAYANG_HOME:-}" ]]; then
   [[ -n "$SRC" ]] || fail "Wayang not found: copy the bundle (it has Wayang's jars), or set WAYANG_HOME=<built dist with jars/ libs/>,
        or WAYANG_SRC=<Wayang source folder> to build it here"
   say "Wayang: building the distribution from $SRC (Maven downloads its dependencies now; 10-30 min)"
-  ( cd "$SRC" && JAVA_HOME="$JAVA_HOME" ./mvnw -q clean package -pl :wayang-assembly -am -Pdistribution -DskipTests ) \
-    || fail "Wayang build failed (see above)"
+  # Progress: one line per Maven module ("[12/60] wayang-core"); the full Maven output goes to ../wayang-build.log.
+  ( cd "$SRC" && JAVA_HOME="$JAVA_HOME" ./mvnw -B clean package -pl :wayang-assembly -am -Pdistribution -DskipTests \
+      >"$CM/wayang-build.log" 2>&1 ) &
+  _mvn=$!
+  _seen=""
+  while kill -0 "$_mvn" 2>/dev/null; do
+    sleep 15
+    _l=$(grep -E 'Building .* \[[0-9]+/[0-9]+\]' "$CM/wayang-build.log" 2>/dev/null | tail -1 | sed -E 's/.*Building (.*) \[([0-9]+\/[0-9]+)\].*/[\2] \1/' | tr -s ' ')
+    [[ -n "$_l" && "$_l" != "$_seen" ]] && { say "  Maven $_l"; _seen="$_l"; }
+  done
+  wait "$_mvn" || { grep -E 'ERROR|BUILD FAILURE' "$CM/wayang-build.log" | head -20; fail "Wayang build failed (full output: $CM/wayang-build.log)"; }
+  say "  Maven: BUILD SUCCESS"
   source "$HERE/env.sh"
   [[ -n "${WAYANG_HOME:-}" ]] || fail "Wayang was built but its distribution was not found under $SRC/wayang-assembly/target"
 fi

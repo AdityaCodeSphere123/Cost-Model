@@ -7,11 +7,14 @@ internet; nothing needs root except the one-time Kubernetes setup below.
 ```bash
 # on the server (internet on). Wayang: your source folder on branch multi-objective-cost-k8s-profiling, pulled;
 # found as ../wayang next to Cost-Model, or ~/wayang, or set WAYANG_SRC=<folder>
-cd /data/$USER
+cd ~
 git clone https://github.com/AdityaCodeSphere123/Cost-Model.git && cd Cost-Model/server   # later: git pull
 ./k8s-check.sh      # first, ~10-15 min: Kubernetes + Spark on it end to end -> must end with PASSED
-./start.sh --until "2026-12-21 16:00" --out /data/$USER/collect
+./start.sh --until "2026-12-23 09:00" --out ~/collect --plan "java=1x2" --lanes-hours 3 --k8s-hours 3
 ```
+
+`--plan "java=1x2"`: one job at a time on the whole machine (one Java lane, no Spark local lane; Spark runs only on
+Kubernetes, one job at a time). Merges and zips run only between phases, never during a measurement.
 
 `start.sh` does everything:
 1. installs (`prepare.sh`, online; may ask for the sudo password once to load the Kubernetes image);
@@ -20,10 +23,10 @@ git clone https://github.com/AdityaCodeSphere123/Cost-Model.git && cd Cost-Model
 3. runs the ~20 min test (`test.sh`) and then the collection (`collect.sh start`) in the background, detached:
    closing ssh does not stop it. The collection starts only if the test passes.
 
-Later (ssh in any time): `tail -f ../start.log`, `./collect.sh status --out /data/$USER/collect`,
-`tail -f /data/$USER/collect/collect.log`. A dated zip of the dataset is written every 9 h and at the end to
-`/data/$USER/collect/export/zips/` (`./collect.sh zip --out ...` makes one now); download the newest with scp.
-Stop: `./collect.sh stop --out /data/$USER/collect` (finished configs are kept).
+Later (ssh in any time): `tail -f ../start.log`, `./collect.sh status --out ~/collect`,
+`tail -f ~/collect/collect.log`. A dated zip of the dataset is written (between phases) every 9 h and at the end to
+`~/collect/export/zips/` (`./collect.sh zip --out ...` makes one now, but it runs next to a measurement: prefer the automatic ones); download the newest with scp.
+Stop: `./collect.sh stop --out ~/collect` (finished configs are kept).
 
 ## What `collect.sh` does
 

@@ -5,14 +5,16 @@
 #   lanes phase  (--lanes-hours, default 4 h)  every java and spark lane at once, each pinned to its own CPUs
 #   k8s phase    (--k8s-hours, default 2 h)    Spark on Kubernetes alone (run-k8s.sh), the lanes stopped
 #
-# The Kubernetes pods cannot be pinned with taskset, so they never run next to the lanes. Start inside tmux:
+# The Kubernetes pods cannot be pinned with taskset, so they never run next to the lanes.
+# One job at a time on the whole machine (most accurate): --plan "java=1x2" (one Java lane, no Spark local lane).
+# The k8s phase always runs one Spark job at a time. Merges and zips run only between phases. Start inside tmux:
 #
 #   tmux new -s wayang
 #   ./collect.sh start --until "2026-12-21 16:00"     # when the final dataset must be ready (or --hours 120)
 #   ./collect.sh status                                # any time, from any terminal (also in collect/STATUS.txt)
 #   tail -f ../collect/collect.log                     # everything that happens, with times
-#   ./collect.sh merge                                 # dataset snapshot now (also automatic every 3 h and at the end)
-#   ./collect.sh zip                                   # merge + a dated zip now (also automatic every 9 h and at the end)
+#   ./collect.sh merge                                 # dataset snapshot now (also automatic, between phases, every 3 h, and at the end)
+#   ./collect.sh zip                                   # merge + a dated zip now (also automatic, between phases, every 9 h, and at the end)
 #   ./collect.sh stop                                  # stop everything; "start" again continues where it stopped
 #
 # Lanes (see plan_lanes.py; "./collect.sh plan" shows the plan for this machine without starting):
@@ -30,7 +32,7 @@
 #
 # The time limit is when the DATA must be ready (--until or --hours; remembered for restarts): new configs stop 50 min
 # before it, configs still running 30 min before it are stopped (only those are lost), and the final merge and
-# export finish before it. Each config is written to disk as soon as it ends; the dataset is exported every 3 h.
+# export finish before it. Each config is written to disk as soon as it ends; the dataset is exported between phases (every 3 h).
 #
 # Output (default ../collect/):
 #   collect.log                     THE log: plan, phases, lane starts / ends / failures, status every 10 min, merges
@@ -480,7 +482,7 @@ kill_leftovers() {  # processes and pods of this run left over from a crash
 # ---- the phases -------------------------------------------------------------------------------------------
 PIDS=()
 hard_stop_due() { (( ! TEST && $(now) >= READY_BY - HARD_STOP_MIN * 60 )); }
-wait_or_stop() {  # waits for PIDS (lanes, or the k8s runner); merges every few hours; stops them at the hard stop
+wait_or_stop() {  # waits for PIDS (lanes, or the k8s runner); status every 10 min; stops them at the hard stop
   local alive p
   while :; do
     alive=0
@@ -497,9 +499,13 @@ wait_or_stop() {  # waits for PIDS (lanes, or the k8s runner); merges every few 
       status_table >"$RUN/STATUS.txt" 2>&1
       { echo "---- status $(date '+%F %T')"; cat "$RUN/STATUS.txt"; } >>"$LOG"
     fi
-    if zip_due; then merge_all zip; LAST_MERGE=$(now); mkdir -p "$RUN/export"; date +%s >"$RUN/export/.last_zip"
-    elif (( $(now) - LAST_MERGE >= MERGE_EVERY_H * 3600 )); then merge_all; LAST_MERGE=$(now); fi
   done
+}
+# Merges and zips run only BETWEEN phases, never while a config is being measured (they read and compress large
+# files: disk, memory bandwidth). A due merge / zip waits for the end of the running phase (at most a few hours).
+between_phases() {
+  if zip_due; then merge_all zip; LAST_MERGE=$(now); mkdir -p "$RUN/export"; date +%s >"$RUN/export/.last_zip"
+  elif (( $(now) - LAST_MERGE >= MERGE_EVERY_H * 3600 )); then merge_all; LAST_MERGE=$(now); fi
 }
 phase_end() {  # hours -> end of a phase starting now, never after the deadline
   local e
@@ -609,7 +615,8 @@ import sys; p=sys.argv[1]; b=open(p,'rb').read(); c=b.rfind(b'\n')+1; open(p,'r+
     export JAVA_EXTRA="${JAVA_EXTRA:-} -Dwayangprof.raplPath=/nonexistent/rapl-off-while-lanes-share-the-package"
     say "energy (RAPL) not recorded: $n_lanes lanes share the CPU package"
   fi
-  calibrate_alone
+  # One lane: every config already runs alone, there is nothing to compare.
+  (( n_lanes > 1 )) && calibrate_alone
 
   trap 'say "stop requested: stopping everything"; kill_tree ${PIDS[@]+"${PIDS[@]}"}; delete_pods; rm -f "$RUN/collect.pid" "$RUN/phase"; say "stopped"; exit 143' TERM INT
   LAST_MERGE=$(now)
@@ -640,6 +647,7 @@ import sys; p=sys.argv[1]; b=open(p,'rb').read(); c=b.rfind(b'\n')+1; open(p,'r+
       break
     fi
     (( TEST )) && [[ $next == lanes ]] && break      # --test: one lanes phase and one k8s phase
+    between_phases
   done
   rm -f "$RUN/phase"
   say "collection ended"

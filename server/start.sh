@@ -12,7 +12,7 @@
 #   -> from here on nothing needs the internet: disconnect it whenever you like (keep the network interface up,
 #      Kubernetes and the Spark driver use this machine's IP)
 #   3. test     (background) ./test.sh, ~20 min: every part on small jobs; the collection starts only if it passes
-#   4. collect  (background) ./collect.sh start until --until; a merged dataset every 3 h, a dated zip every 9 h
+#   4. collect  (background) ./collect.sh start until --until; between phases: a merged dataset every 3 h, a dated zip every 9 h
 #               (OUT/export/zips/) and at the end
 #
 # Options: --until "YYYY-MM-DD HH:MM" or --hours H (when the data must be ready; required), --out DIR (default

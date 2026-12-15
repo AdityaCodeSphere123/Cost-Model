@@ -255,6 +255,9 @@ spec:
     fsGroup: $(id -g)
   containers:
     - name: spark-executor
+      # The image's work dir (/opt/spark/work-dir) belongs to its own user (185); the pod runs as the host user, and
+      # Spark copies the jars the driver adds (Wayang's) into the work dir: use /tmp (writable for every user).
+      workingDir: /tmp
       env:
         - name: HOME
           value: /tmp

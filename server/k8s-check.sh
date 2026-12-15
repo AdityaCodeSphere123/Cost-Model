@@ -59,10 +59,12 @@ k auth can-i create pods -n "$NS" >/dev/null 2>&1 && ok "may create pods in name
 STEP=2; say "2/5 Java, Wayang, Spark jars, executor image"
 image_loaded() {
   local img; img=$(cat "$HERE/k8s/image.txt" 2>/dev/null); [[ -n "$img" ]] || return 1
-  k get nodes -o jsonpath='{.items[0].status.images[*].names}' | tr ' ,' '\n\n' | tr -d '[]"' | grep -qx "$img"
+  local short="${img#docker.io/library/}"
+  k get nodes -o jsonpath='{.items[0].status.images[*].names}' | tr ' ,' '\n\n' | tr -d '[]"' \
+    | sed 's#^docker.io/library/##' | grep -qxF "$short"
 }
 spark_ok() { [[ -n "${SPARK_JARS:-}" || -s "$CM/spark-profiler/build/spark-classpath.txt" ]]; }
-if ! { env_ok && spark_ok && image_loaded && ls "$HERE"/k8s/driver-jars/spark-kubernetes_*.jar >/dev/null 2>&1 \
+if ! { env_ok && spark_ok && [[ -s "$HERE/k8s/image.txt" ]] && ls "$HERE"/k8s/driver-jars/spark-kubernetes_*.jar >/dev/null 2>&1 \
        && [[ -f "$CM/spark-profiler/build/wayangprof/SparkOperatorProfiler.class" ]]; }; then
   say "something is missing: running ./prepare.sh --no-model (needs the internet; may ask for the sudo password)"
   "$HERE/prepare.sh" --no-model || { bad "prepare.sh failed (see $CM/prepare.log)"; stop; }
@@ -71,7 +73,12 @@ fi
 env_ok && ok "Java $JAVA_HOME, Wayang $WAYANG_HOME" || bad "Java / Wayang missing"
 spark_ok && ok "Spark jars" || bad "Spark jars missing"
 IMG=$(cat "$HERE/k8s/image.txt" 2>/dev/null)
-image_loaded && ok "executor image $IMG is loaded in k3s" || bad "executor image ${IMG:-?} is not in k3s (./k8s/build-image.sh)"
+# The node's image list is refreshed by Kubernetes with a delay: wait for it (step 3 then starts a pod from it).
+listed=0
+for _ in $(seq 1 12); do image_loaded && { listed=1; break; }; sleep 10; done
+if [[ -z "$IMG" ]]; then bad "no executor image (k8s/image.txt): ./k8s/build-image.sh"
+elif (( listed )); then ok "executor image $IMG is loaded in k3s"
+else echo "  note  $IMG not in the node's image list yet (it is refreshed with a delay); step 3 starts a pod from it"; fi
 [[ -z "$FAILED" ]] || stop
 
 # ---- 3. a plain pod: image offline, CPU limit, user, host folder -------------------------------------------------

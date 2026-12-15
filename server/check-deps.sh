@@ -133,7 +133,7 @@ if (( K8S )); then
     if [[ -z "$img" ]]; then bad "no executor image (k8s/image.txt): ./prepare.sh (builds and loads it)"
     elif $kc get nodes -o jsonpath='{.items[0].status.images[*].names}' 2>/dev/null | tr ' ' '\n' | tr -d '[]"' | tr ',' '\n' | grep -q "${img#localhost/}\$"; then
       ok "executor image $img is loaded in the cluster (no registry or internet needed)"
-    else bad "executor image $img is not in the cluster: ./prepare.sh (k8s/build-image.sh loads it)"; fi
+    else warn "executor image $img not in the node's image list (refreshed with a delay; ./k8s-check.sh step 3 tests it for real)"; fi
     ls "$HERE"/k8s/driver-jars/spark-kubernetes_*.jar >/dev/null 2>&1 && ok "driver's Kubernetes jars (k8s/driver-jars)" \
       || bad "k8s/driver-jars missing: ./prepare.sh"
     ns="${K8S_NAMESPACE:-wayang-prof}"

@@ -23,7 +23,7 @@ if (( INTERF )) && [[ -z "${SERVER_INFO_DETACHED:-}" ]]; then   # hours long: de
   exit 0
 fi
 for p in $(pgrep -f "collect.sh start|run-k8s.sh|run-server.sh" 2>/dev/null); do
-  echo "A profiling run is active (pid $p): stop it first (./collect.sh stop --out ...)."; exit 1
+  echo "A profiling run is active: stop it first (./collect.sh stop --out DIR, or kill PID):"; ps -o pid=,etime=,args= -p "$p" | cut -c1-200; exit 1
 done
 # shellcheck source=env.sh
 source "$HERE/env.sh"

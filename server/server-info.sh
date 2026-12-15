@@ -164,8 +164,8 @@ if (( INTERF )); then
   # Stop as soon as lane java-1 has measured the calibration configs again under load (its list starts with them).
   while kill -0 "$CPID" 2>/dev/null; do
     sleep 60
-    alone=$(wc -l <"$I/calibration/java/.done_ids" 2>/dev/null || echo 0)
-    loaded=$(wc -l <"$I/lanes/java-1/.done_ids" 2>/dev/null || echo 0)
+    alone=$(cat "$I/calibration/java/.done_ids" 2>/dev/null | wc -l)
+    loaded=$(cat "$I/lanes/java-1/.done_ids" 2>/dev/null | wc -l)
     echo "[$(date '+%T')] alone $alone/$N, with 14 lanes $loaded/$N"
     if (( alone >= N && loaded >= N )); then
       "$HERE/collect.sh" stop --out "$I" >/dev/null 2>&1

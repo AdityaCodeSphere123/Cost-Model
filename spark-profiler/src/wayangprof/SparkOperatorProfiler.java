@@ -1938,12 +1938,43 @@ public final class SparkOperatorProfiler {
     static final class Executors {
         static List<ProcessHandle> procs = List.of();
 
+        /** Command lines of executor JVMs that did not match this application (printed when the count is wrong). */
+        static List<String> others = new ArrayList<>();
+
         static int find(String appId) {
-            procs = ProcessHandle.allProcesses()
-                    .filter(p -> p.info().commandLine()
-                            .map(cl -> (cl.contains("CoarseGrainedExecutorBackend") || cl.contains("KubernetesExecutorBackend"))
-                                    && cl.contains(appId)).orElse(false))
-                    .collect(Collectors.toList());
+            // Linux: read /proc/PID/cmdline directly. ProcessHandle.info() is often empty for processes in containers
+            // (pods), and it would also match the pod's init process (tini), whose arguments repeat the java command.
+            List<ProcessHandle> found = new ArrayList<>();
+            others = new ArrayList<>();
+            Path proc = Paths.get(OsProbe.PROC_ROOT);
+            if (Files.isDirectory(proc)) {
+                try (java.nio.file.DirectoryStream<Path> ds = Files.newDirectoryStream(proc)) {
+                    for (Path d : ds) {
+                        String pid = d.getFileName().toString();
+                        if (pid.isEmpty() || !pid.chars().allMatch(Character::isDigit)) continue;
+                        String[] argv;
+                        try {
+                            argv = new String(Files.readAllBytes(d.resolve("cmdline")), StandardCharsets.UTF_8).split("\0");
+                        } catch (Exception e) {
+                            continue;
+                        }
+                        if (argv.length == 0 || !(argv[0].equals("java") || argv[0].endsWith("/java"))) continue;
+                        String cl = String.join(" ", argv);
+                        if (!(cl.contains("CoarseGrainedExecutorBackend") || cl.contains("KubernetesExecutorBackend"))) continue;
+                        if (cl.contains(appId)) ProcessHandle.of(Long.parseLong(pid)).ifPresent(found::add);
+                        else others.add(cl.length() > 300 ? cl.substring(cl.length() - 300) : cl);
+                    }
+                } catch (Exception e) {
+                    found.clear();
+                }
+                procs = found;
+            } else {
+                procs = ProcessHandle.allProcesses()
+                        .filter(p -> p.info().commandLine()
+                                .map(cl -> (cl.contains("CoarseGrainedExecutorBackend") || cl.contains("KubernetesExecutorBackend"))
+                                        && cl.contains(appId)).orElse(false))
+                        .collect(Collectors.toList());
+            }
             cgroups = new ArrayList<>();
             for (ProcessHandle p : procs) {
                 Path cg = cgroupDir(p.pid());
@@ -2041,8 +2072,9 @@ public final class SparkOperatorProfiler {
         }
         int found = Executors.find(jsc.sc().applicationId());
         if (found != c.executors) {
-            System.err.printf("[wayangprof] WARNING: found %d executor processes (expected %d); executors_process_cpu_ns stays empty%n",
-                    found, c.executors);
+            System.err.printf("[wayangprof] WARNING: found %d executor processes of %s (expected %d); executors_process_cpu_ns stays empty%n",
+                    found, jsc.sc().applicationId(), c.executors);
+            for (String o : Executors.others) System.err.println("[wayangprof]   other executor JVM: ..." + o);
             Executors.procs = List.of();
         }
     }

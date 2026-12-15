@@ -33,8 +33,14 @@ ID_COLS = [
     # Wayang settings used to turn its load estimates into time and cost
     "wayang_cpu_mhz", "wayang_cores", "wayang_disk_ms_per_mb", "wayang_network_ms_per_mb", "wayang_cost_per_ms",
     "wayang_cost_model", "warmup_runs", "spin_up_ms", "os_window",
+    # warm-up until the JIT is quiet (rounds, JIT share of the last round, 1 = quiet before the limit)
+    "warmup_jit_rounds", "warmup_jit_pct_last", "warmup_jit_quiet",
     # function family of map/filter/flatmap, its repeat count, and its measured cost per row (UdfCostProbe)
     "udf", "work", "udf_ns_per_row", "burn_calibrated_ns_per_row",
+    # static analysis of the function's bytecode (UdfStaticAnalysis): kind, size, loops, allocations, library calls
+    "udf_kind", "udf_instructions", "udf_loops", "udf_allocations", "udf_methods", "udf_unresolved",
+    "udf_calls_cheap", "udf_calls_scan", "udf_calls_parse", "udf_calls_regex", "udf_calls_date",
+    "udf_calls_string_build", "udf_calls_collection", "udf_calls_io", "udf_calls_library", "udf_static_ns", "udf_hash",
 ]
 # Columns that are neither features nor metrics to subtract.
 SKIP_COLS = {"timestamp", "run_id", "plan", "pair", "plan_execution_operators",
@@ -198,6 +204,9 @@ def main():
                 iqr = quantile(ds, 0.75) - quantile(ds, 0.25)
                 rec[c] = fmt(med)
                 rec[c + "_iqr"] = fmt(iqr)
+                # standard error of the median (normal approximation from the IQR): |cost| > 3 x se means the
+                # median differs from zero beyond doubt, also for negative costs and with more pairs
+                rec[c + "_se"] = fmt(1.2533 * (iqr / 1.349) / math.sqrt(len(ds))) if len(ds) >= 3 else ""
             bs = [num(b.get(c)) for _, b, _ in items]
             bs = [v for v in bs if v is not None]
             if bs:
@@ -224,7 +233,7 @@ def main():
     cost_header = id_cols + ["n_pairs", "n_pairs_disturbed"] + OPERATOR_SIDE + ["cpu_signal_ok", "cpu_signal_to_noise"] + \
         [x for c in SIGNAL_METRICS for x in (c + "_signal_ok", c + "_signal_to_noise")]
     for c in metric_cols:
-        cost_header += [c, c + "_iqr"]
+        cost_header += [c, c + "_iqr", c + "_se"]
     write_csv(os.path.join(out_dir, "operator_costs.csv"), cost_header, cost_rows)
     flags = ["cpu_signal_ok"] + [c + "_signal_ok" for c in SIGNAL_METRICS]
     by_id = {r["config_id"]: r for r in cost_rows}

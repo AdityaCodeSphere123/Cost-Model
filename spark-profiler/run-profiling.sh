@@ -86,7 +86,8 @@ usage() {
 Options
   --profile quick|default|full   size of the grid (default: default)
   --ops "a b c"                  operators to run (default: all)
-                                 map filter flatmap reduceby groupby globalreduce count distinct sort textsink join union cartesian
+                                 source map filter flatmap reduceby groupby globalreduce count distinct sort textsink join union cartesian
+                                 a UDF op is written op:udf:work, e.g. map:csv:4 (udf: plain csv date regex split burn)
   --sources "text collection"    text = read a CSV file (includes disk I/O); collection = in-memory input
   --rows "N N N"                 input sizes
   --resources "HEAP:GC:CORES ..." resource settings
@@ -105,7 +106,8 @@ Options
   --hours H                      stop starting new configs after H hours (the running one finishes)
   --ephemeral-inputs             delete each generated input file after its config (long sweeps: saves disk)
   --no-analyze                   do not run analyze.py at the end
-  --master spark://HOST:PORT     standalone master for NxC resources (cluster mode)
+  --master URL                   spark://HOST:PORT (standalone) or k8s://https://HOST:PORT (Kubernetes, client mode)
+                                 for NxC resources
   --executor-memory M            heap of each executor in cluster mode (default: $EXEC_MEM)
 Environment: PROFILER_ARGS (extra profiler arguments, e.g. "--work 20000"), WAYANG_HOME, WAYANG_SRC, JAVA_HOME, SPARK_JARS (classpath of Spark 3.5 jars, optional),
              HOST_LABEL (machine label for the host column), JAVA_EXTRA (more JVM flags), PYTHON,
@@ -145,7 +147,7 @@ done
 # Grids: the same as the Java profiler, so both datasets cover the same configs.
 # Selectivities are written the way Java prints doubles (1.0, not 1) so resume can match them.
 # ---------------------------------------------------------------------------------------------
-ALL_OPS="map filter flatmap reduceby groupby globalreduce count distinct sort textsink join union cartesian"
+ALL_OPS="source map filter flatmap reduceby groupby globalreduce count distinct sort textsink join union cartesian"
 case "$PROFILE" in
   quick)
     D_ROWS="10000 100000"
@@ -243,9 +245,10 @@ resource_flags() { # 4g:G1:4 -> JVM flags (of the driver, in cluster mode)
 }
 
 # Must match Cfg.configId() in SparkOperatorProfiler.java.
-config_id() { # resource op source rows right_rows keys sel words
-  local s="-"; [[ "$2" == "filter" ]] && s="$7"
-  local rr=0; [[ "$2" == "join" || "$2" == "union" || "$2" == "cartesian" ]] && rr="$5"
+config_id() { # resource op source rows right_rows keys sel words   (op may be an op spec op:udf:work)
+  local base="${2%%:*}"
+  local s="-"; [[ "$base" == "filter" ]] && s="$7"
+  local rr=0; [[ "$base" == "join" || "$base" == "union" || "$base" == "cartesian" ]] && rr="$5"
   echo "$1|$2|$3|r$4|rr$rr|k$6|s$s|w$8"
 }
 
@@ -328,6 +331,8 @@ for res in $RESOURCES; do
             done ;;
           union)
             add "$res|$op|$src|$n|$n|1000|0.5|8" ;;
+          source)  # the source itself: N rows vs 1 row (row width matters: words)
+            for w in $WORDS; do add "$res|$op|$src|$n|0|1000|0.5|$w"; done ;;
           cartesian)
             ;; # own grid below
           *)
@@ -400,9 +405,17 @@ else
 fi
 CP="$BUILD:$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*:$SPARK_CP"
 
-if [[ ! -f "$BUILD/wayangprof/SparkOperatorProfiler.class" || "$HERE/src/wayangprof/SparkOperatorProfiler.java" -nt "$BUILD/wayangprof/SparkOperatorProfiler.class" ]]; then
+# The UDF cost probe is compiled in from the Wayang source (the distribution may predate it).
+UDF_PROBE_SRC="${UDF_PROBE_SRC:-${WAYANG_SRC:-$HERE/../../wayang}/wayang-commons/wayang-core/src/main/java/org/apache/wayang/core/optimizer/costs/learned/UdfCostProbe.java}"
+[[ -f "$UDF_PROBE_SRC" ]] || { echo "UdfCostProbe.java not found at $UDF_PROBE_SRC (set UDF_PROBE_SRC)"; exit 1; }
+# The static UDF analysis (UdfStaticAnalysis, reads a function's bytecode) is compiled in the same way. It is newer
+# than the pushed Wayang branch, so Cost-Model/common/java/ carries a copy (refreshed by make-bundle.sh).
+UDF_STATIC_SRC="${UDF_STATIC_SRC:-$(dirname "$UDF_PROBE_SRC")/UdfStaticAnalysis.java}"
+[[ -f "$UDF_STATIC_SRC" ]] || UDF_STATIC_SRC="$HERE/../common/java/UdfStaticAnalysis.java"
+[[ -f "$UDF_STATIC_SRC" ]] || { echo "UdfStaticAnalysis.java not found (set UDF_STATIC_SRC)"; exit 1; }
+if [[ ! -f "$BUILD/wayangprof/SparkOperatorProfiler.class" || "$HERE/src/wayangprof/SparkOperatorProfiler.java" -nt "$BUILD/wayangprof/SparkOperatorProfiler.class" || "$UDF_PROBE_SRC" -nt "$BUILD/wayangprof/SparkOperatorProfiler.class" || "$UDF_STATIC_SRC" -nt "$BUILD/wayangprof/SparkOperatorProfiler.class" ]]; then
   say "compiling the profiler"
-  "$JAVAC" -nowarn -d "$BUILD" -cp "$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*:$SPARK_CP" "$HERE/src/wayangprof/SparkOperatorProfiler.java" || exit 1
+  "$JAVAC" -nowarn -d "$BUILD" -cp "$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*:$SPARK_CP" "$HERE/src/wayangprof/SparkOperatorProfiler.java" "$UDF_PROBE_SRC" "$UDF_STATIC_SRC" || exit 1
 fi
 
 # Spark on Java 17 needs access to some JDK internals.
@@ -438,6 +451,8 @@ if (( ADD_ESTIMATES )); then
   say "computing Wayang's estimates for the configs in $RAW"
   FAILED=0
   while IFS='|' read -r op src n rr k s w label cores; do
+    EST_UDF=()   # op spec op:udf:work (UDF family) -> --op op --udf udf --work work
+    if [[ "$op" == *:* ]]; then IFS=: read -r op e_udf e_work <<<"$op"; EST_UDF=(--udf "$e_udf" --work "${e_work:-1}"); fi
     right=$n; (( rr > 0 )) && right=$rr
     if [[ "$src" == "text" ]]; then
       ensure_input "$n" "$k" "$w" 42
@@ -446,7 +461,7 @@ if (( ADD_ESTIMATES )); then
     # cores = the task threads of the measured run (shuffle_partitions / 2); Wayang's Spark estimate uses it.
     # shellcheck disable=SC2086
     "$JAVA" $OPENS $JAVA_EXTRA -Dlog4j.configurationFile="file://$HERE/log4j2-quiet.xml" -cp "$CP" wayangprof.SparkOperatorProfiler \
-      --op "$op" --source "$src" --rows "$n" --right-rows "$right" --keys "$k" --sel "$s" --words "$w" \
+      --op "$op" ${EST_UDF[@]+"${EST_UDF[@]}"} --source "$src" --rows "$n" --right-rows "$right" --keys "$k" --sel "$s" --words "$w" \
       --cores "${cores:-all}" --data-dir "$DATA_DIR" --resource "$label" --estimate-only --out "$EST" </dev/null >>"$LOG" 2>&1 \
       || { FAILED=$((FAILED + 1)); say "   FAILED $label|$op|$src|r$n (see $LOG)"; }
   done < <("$PYTHON" "$HERE/wayang_estimates.py" configs "$RAW")
@@ -490,6 +505,14 @@ DONE=0; FAILED=0; RESUMED=0; RETRY=0
 for entry in "${CONFIGS[@]}"; do
   IFS='|' read -r res op src n rr k s w <<<"$entry"
   DONE=$((DONE + 1))
+  # op spec op:udf:work -> --op op --udf udf --work work
+  UDF_ARGS=()
+  if [[ "$op" == *:* ]]; then
+    IFS=: read -r op_base op_udf op_work <<<"$op"
+    UDF_ARGS=(--udf "$op_udf" --work "${op_work:-1}")
+  else
+    op_base="$op"
+  fi
   if [[ -n "$DEADLINE" ]] && (( $(date +%s) >= DEADLINE )); then
     say "time limit of ${HOURS} h reached; stopping (rerun to continue)"
     break
@@ -518,7 +541,7 @@ for entry in "${CONFIGS[@]}"; do
   right=$n; (( rr > 0 )) && right=$rr
   if [[ "$src" == "text" ]]; then
     ensure_input "$n" "$k" "$w" 42
-    [[ "$op" == "join" || "$op" == "union" || "$op" == "cartesian" ]] && ensure_input "$right" "$k" "$w" 43
+    [[ "$op_base" == "join" || "$op_base" == "union" || "$op_base" == "cartesian" ]] && ensure_input "$right" "$k" "$w" 43
   fi
   # shellcheck disable=SC2086
   with_timeout "$TIMEOUT_S" $JAVA_PREFIX "$JAVA" $flags $OPENS $JAVA_EXTRA \
@@ -526,7 +549,7 @@ for entry in "${CONFIGS[@]}"; do
     -Dspark.local.dir="$OUT_DIR/tmp/spark" \
     -Dwayangprof.cpu="$CPU_MODEL" -Dwayangprof.host="$HOST_LABEL" \
     -cp "$CP" wayangprof.SparkOperatorProfiler \
-    --op "$op" --source "$src" --rows "$n" --right-rows "$right" --keys "$k" --sel "$s" --words "$w" \
+    --op "$op_base" ${UDF_ARGS[@]+"${UDF_ARGS[@]}"} --source "$src" --rows "$n" --right-rows "$right" --keys "$k" --sel "$s" --words "$w" \
     "${core_args[@]}" --warmup "$WARMUP" --reps "$REPS" \
     --data-dir "$DATA_DIR" --out "$RAW" --tmp-dir "$OUT_DIR/tmp" \
     ${PIDRUSAGE:+--pidrusage "$PIDRUSAGE"} ${COLD_ARGS[@]+"${COLD_ARGS[@]}"} \

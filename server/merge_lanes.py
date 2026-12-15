@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merges the raw.csv files of all lanes into one raw.csv per platform (safe while the lanes are still writing).
 
-    python3 merge_lanes.py RUN_DIR      ->  RUN_DIR/data/{java,spark,postgres,spark-cluster}/raw.csv
+    python3 merge_lanes.py RUN_DIR      ->  RUN_DIR/data/{java,spark,spark-k8s}/raw.csv
 
 A lane appends a whole config (all its runs) at once; a line still being written at the moment of reading is left
 out (only complete lines up to the last newline are taken), so the merged file never holds a cut row. Columns are
@@ -17,8 +17,7 @@ import sys
 PLATFORMS = {
     "java": "lanes/java-*/raw.csv",
     "spark": "lanes/spark-*/raw.csv",
-    "postgres": "lanes/postgres-*/raw.csv",
-    "spark-cluster": "lanes/cluster/spark-cluster/raw.csv",
+    "spark-k8s": "lanes/k8s/spark-k8s/raw.csv",
 }
 
 

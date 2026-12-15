@@ -1,51 +1,89 @@
 #!/usr/bin/env python3
 """Random configs for a long profiling run, in the format run-profiling.sh --config-list reads.
 
-    python3 sweep.py --platform java  --cores 32 --mem-gb 128 --count 60000 --seed 1 > java.list
-    python3 sweep.py --platform spark --cores 32 --mem-gb 128 --count 60000 --seed 2 > spark.list
-    python3 sweep.py --platform spark-cluster --shapes "1x6 2x6 4x6" --executor-memory-gb 6 --count 5000 > cluster.list
-    python3 sweep.py --platform postgres --cores 32 --mem-gb 128 --count 20000 --seed 5 > postgres.list
+    python3 sweep.py --platform java  --cores 2 --mem-gb 16 --count 60000 --seed 1 > java.list
+    python3 sweep.py --platform spark --cores 8 --mem-gb 32 --count 60000 --seed 2 > spark.list
+    python3 sweep.py --platform spark-k8s --shapes "1x4 2x4 4x4" --executor-memory-gb 6 --count 3000 > k8s.list
 
-Each line: HEAP:GC:CPUS|op|source|rows|right_rows|keys|sel|words. The list is in random order, so a run that
-stops early (time limit, crash) still covers the whole space evenly. Values are taken on log scales because
-cost changes noticeably only when a value changes by ~25% (see ../plan.md):
+Each line: HEAP:GC:CPUS|op|source|rows|right_rows|keys|sel|words. op is an operator name or, for map / filter /
+flatmap, an op spec op:udf:work (e.g. map:csv:4: the map runs a CSV-parse UDF 4 times per row).
 
-    rows        1,000 .. 3,000,000 in x1.25 steps
-    keys        1, 2, 4, ... up to rows          (reduceby, groupby, distinct; join via fan-out)
-    sel         0.05 .. 1.0 in steps of 0.05     (filter)
-    words       1 .. 64 (flatmap), else 2 / 8 / 32
-    join        fan-out 1, 2, 10, 100 (keys = rows / fan-out); output <= 20M rows
-    cartesian   1k .. 100k  x  10 .. 1,000; output <= 20M rows
-    settings    the main setting (8 GB heap, G1, all cores) preferred (~40% of configs), the rest random heap / GC / cores
+No near-duplicates: each operator's parameter space is cut into cells (log scale for counts), and a config is only
+taken if its cell is still empty. When an operator's cells are full, the cells are halved (x4 bins, then x2, x1.4,
+x1.2) and filling goes on. So every prefix of the list is spread over the whole space (a run that stops early still
+covers it evenly) and two configs never differ by only one small step until the coarse grid is used up.
 
-spark-cluster: every data config is written once per cluster shape (NxC = N executors with C cores), next to each
-other in random shape order, so all shapes are measured on the same configs and any prefix of the list is
+    rows        10,000 .. 10,000,000, log-uniform (x1.25 steps); collection inputs up to 2,000,000; one input <= 4 GB
+    words       1 .. 64 words of text per row, every operator (row width; flatmap fan-out = words)
+    keys        reduceby, groupby, distinct: 1 .. rows distinct keys, log-uniform (output / input = keys / rows)
+    sel         filter: 0.03 .. 1.0 (steps of 0.01), and 20% very selective: 0, 0.001, 0.002, 0.005, 0.01, 0.02
+    udf         75% of map / filter / flatmap configs: 12 families (trivial, fixed and data-dependent code for
+                the static analysis), work 1 .. 16; one run kept below ~6 s (expensive UDFs get smaller inputs)
+    weight      map, filter and flatmap get 3 turns per round, every other operator 1
+    source      the source operator alone (text file or in-memory collection), N rows vs 1 row
+    join        right input 0.1 .. 10 x the left; output / larger input 0.01 (most rows find no partner) .. 100
+                (every row matches 100), log-uniform; output <= 20M rows
+    union       right input 10k .. 10M (0.001 .. 1000 x the left)
+    cartesian   10k .. 100k  x  10 .. 1,000; output <= 20M rows (Spark text input: <= 2M, it re-reads the right input per left row)
+    settings    the main setting (largest heap, G1, all lane CPUs) for ~50% of configs, the rest random heap / GC / CPUs
+
+spark-k8s: every data config is written once per cluster shape (NxC = N executor pods with C CPUs each), next to
+each other in random shape order, so all shapes are measured on the same configs and any prefix of the list is
 balanced across shapes. --count is the number of data configs (lines = count x shapes). Lines look like
 DRIVERHEAP:G1:NxC|op|...; heap checks use the executor memory, since the executors hold the data.
-
-postgres: Wayang's Postgres operators (filter, projection, join, globalreduce, tablesink, sqltostream). Lines look like
-HEAP:GC:pN[i]|op|table|rows|right_rows|keys|sel|words: N = parallel query workers per Gather (0, 2, 4), i = index on
-the key column. Main setting p0 without index (~60%); the JVM heap only matters for the Java side and stays fixed.
 """
 import argparse
+import math
 import random
 import sys
 
-OPS = ["map", "filter", "flatmap", "reduceby", "groupby", "globalreduce", "count", "distinct", "sort",
+OPS = ["source", "map", "filter", "flatmap", "reduceby", "groupby", "globalreduce", "count", "distinct", "sort",
        "textsink", "join", "union", "cartesian"]
 BINARY = {"join", "union", "cartesian"}
-ROW_LEVELS = sorted({int(round(1000 * 1.25 ** i)) for i in range(40) if 1000 * 1.25 ** i <= 3_000_000})
+UDF_OPS = {"map", "filter", "flatmap"}
+# UDF families, covering every kind of the static analysis (UdfStaticAnalysis): trivial arith / cmp / math, fixed
+# decimal (and arith / cmp / math at 16 unrolled terms), data-dependent csv / date / regex / split / burn / substr /
+# concat / lookup.
+UDFS = ["csv", "date", "regex", "split", "burn", "arith", "cmp", "math", "decimal", "substr", "concat", "lookup"]
+UDF_WORK = [1, 2, 4, 8, 16]
+P_UDF = 0.75          # share of map / filter / flatmap configs that run a UDF family (the rest: the plain function)
+FN_WEIGHT = 3         # map / filter / flatmap get this many turns per round (other operators one)
+ROTATION = OPS + [op for op in sorted(UDF_OPS) for _ in range(FN_WEIGHT - 1)]
+WORDS = [1, 2, 4, 8, 16, 32, 64]
+LOW_SEL = [0.0, 0.001, 0.002, 0.005, 0.01, 0.02]
+KEYED = {"reduceby", "groupby", "distinct"}
+# Java ns per row of a family at 8 words, measured on a laptop with UdfCostProbe: (fixed, per unit of work, grows
+# with the row's text). Only used to keep one run below MAX_RUN_NS, so rough numbers are enough.
+UDF_NS = {"csv": (800, 330, False), "date": (0, 340, False), "regex": (0, 540, True), "split": (0, 275, True),
+          "burn": (0, 600, False), "arith": (10, 1, False), "cmp": (10, 3, False), "math": (10, 16, False),
+          "decimal": (0, 110, False), "substr": (0, 62, True), "concat": (0, 225, True), "lookup": (0, 8, False)}
+MAX_RUN_NS = 6e9      # estimated single-thread time of one run of a map / filter / flatmap plan
+# UDF_NS was measured on an Apple M4 Pro; one core of the datasys server (Xeon Silver 4314, 2.4-3.4 GHz) is about this
+# much slower per thread, so the run cap holds on the machine that collects the data.
+SERVER_SLOWDOWN = 1.7
+MIN_ROWS = 10_000
+MAX_ROWS = 10_000_000
+MAX_COLLECTION_ROWS = 2_000_000   # the collection is built in the driver's heap (and serialized by Spark's parallelize)
+ROW_LEVELS = sorted({int(round(MIN_ROWS * 1.25 ** i)) for i in range(60) if MIN_ROWS * 1.25 ** i <= MAX_ROWS})
 MAX_OUT = 20_000_000
+MAX_INPUT_BYTES = 4e9  # one input file / collection (10M rows x 64 words would be ~10 GB, read in every run)
 
 
 def heap_bytes(h):
     return int(h[:-1]) * (1 << 30 if h[-1] == "g" else 1 << 20)
 
 
-def fits_heap(op, rows, right, words, heap):
-    """Same rule as run-profiling.sh: operators that hold their whole input must fit in 60% of the heap."""
-    per = 120 + words * 14
-    need = {"sort": rows, "groupby": rows, "globalreduce": rows, "join": right, "cartesian": right}.get(op, 0) * per * 3
+def row_bytes(words):
+    return 120 + words * 14
+
+
+def fits_heap(op, source, rows, right, words, heap):
+    """Operators that hold their whole input, and in-memory sources, must fit in 60% of the heap."""
+    per = row_bytes(words)
+    base = op.split(":")[0]
+    need = {"sort": rows, "groupby": rows, "globalreduce": rows, "join": right, "cartesian": right}.get(base, 0) * per * 3
+    if source == "collection":
+        need += (rows + right) * per * 2      # the input lists live in the heap for the whole run
     return need < heap_bytes(heap) * 0.6
 
 
@@ -53,37 +91,45 @@ def settings(platform, cores, mem_gb, max_heap_gb=None):
     # Each heap must leave room for the OS, Spark's off-heap memory and the page cache: at most a third of RAM
     # (or --max-heap-gb, when several profiling lanes share the machine and each has its own memory budget).
     limit = max_heap_gb if max_heap_gb else mem_gb / 3
-    heaps = [h for h in ("2g", "4g", "8g", "16g") if int(h[:-1]) <= limit] or ["1g"]
-    main_heap = "8g" if "8g" in heaps else heaps[-1]
+    heaps = [h for h in ("2g", "4g", "8g", "16g", "32g") if int(h[:-1]) <= limit] or ["1g"]
+    main_heap = heaps[-1]
     core_opts = sorted({c for c in (1, 2, 4, 8, 16, 32, 64) if c <= cores} | {cores})
-    if platform == "java":  # one operator thread; cores only change GC/JIT threads, so fewer options
-        core_opts = sorted({c for c in (1, 2, 4) if c <= cores} | {cores})
     gcs = ["G1", "Parallel", "Serial"]
     main = f"{main_heap}:G1:{cores}"
     others = [f"{h}:{g}:{c}" for h in heaps for g in gcs for c in core_opts if f"{h}:{g}:{c}" != main]
     return main, others
 
 
-def sample(rng, op, main, others, p_main=0.6):
+def sample(rng, op, main, others, p_main=0.5):
     res = main if rng.random() < p_main else rng.choice(others)
     data = sample_data(rng, op, res.split(":")[0])
     return f"{res}|{data}" if data else None
 
 
+def log_uniform(rng, lo, hi):
+    return 2 ** rng.uniform(math.log2(lo), math.log2(hi))
+
+
 def sample_data(rng, op, heap):
     """A data config without the setting: op|source|rows|right_rows|keys|sel|words, or None if it does not fit."""
-    source = "collection" if rng.random() < 0.15 else "text"
-    levels = ROW_LEVELS if source == "text" else [r for r in ROW_LEVELS if r <= 1_000_000]
+    p_collection = 0.5 if op == "source" else 0.15
+    source = "collection" if rng.random() < p_collection else "text"
+    levels = ROW_LEVELS if source == "text" else [r for r in ROW_LEVELS if r <= MAX_COLLECTION_ROWS]
     rows = rng.choice(levels)
     right, keys, sel = 0, 1000, 0.5
-    words = rng.choice([1, 2, 4, 8, 16, 32, 64]) if op == "flatmap" else rng.choice([2, 8, 8, 32])
+    words = rng.choice(WORDS)
+    spec = op
+    if op in UDF_OPS and rng.random() < P_UDF:
+        spec = f"{op}:{rng.choice(UDFS)}:{rng.choice(UDF_WORK)}"
     if op == "filter":
-        sel = round(rng.randint(1, 20) * 0.05, 2)
-    elif op in ("reduceby", "groupby", "distinct"):
-        keys = min(rows, 2 ** rng.randint(0, max(0, rows.bit_length() - 1)))
+        # keys stay 1000: the filter keeps key < round(sel x 1000), so sel has a resolution of 0.001
+        sel = rng.choice(LOW_SEL) if rng.random() < 0.2 else round(rng.uniform(0.03, 1.0), 2)
+    elif op in KEYED:
+        keys = max(1, min(rows, int(round(log_uniform(rng, 1, rows)))))
     elif op == "join":
         right = rng.choice([r for r in levels if rows / 10 <= r <= rows * 10])
-        keys = max(1, rows // rng.choice([1, 2, 10, 100]))
+        ratio = log_uniform(rng, 0.01, 100)                  # output rows / larger input
+        keys = max(1, int(round(rows * right / (ratio * max(rows, right)))))
         if rows * right / keys > MAX_OUT:
             return None
     elif op == "union":
@@ -93,117 +139,159 @@ def sample_data(rng, op, heap):
         right = rng.choice([10, 20, 50, 100, 200, 500, 1000])
         if rows * right > MAX_OUT:
             return None
-    if not fits_heap(op, rows, right, words, heap):
+    if op in UDF_OPS and rows * est_ns_per_row(spec, words) > MAX_RUN_NS:
         return None
-    return f"{op}|{source}|{rows}|{right}|{keys}|{sel}|{words}"
+    if max(rows, right) * row_bytes(words) > MAX_INPUT_BYTES:
+        return None
+    if not fits_heap(op, source, rows, right, words, heap):
+        return None
+    return f"{spec}|{source}|{rows}|{right}|{keys}|{sel}|{words}"
 
 
-PG_OPS = ["filter", "projection", "join", "globalreduce", "tablesink", "sqltostream"]
+LEVELS = 5   # cell sizes: 0 (coarsest) .. 3, then 4 = any config not seen before
 
 
-def postgres_sample(rng, op, main, others, p_main=0.6):
-    res = main if rng.random() < p_main else rng.choice(others)
-    rows = rng.choice(ROW_LEVELS)
-    right, keys, sel, words = 0, 1000, 0.5, rng.choice([2, 8, 8, 32])
+def cell(config, level, main_res=None):
+    """The cell of a config at a grid level: configs in the same cell are near-duplicates at that resolution."""
+    res, spec, source, rows, right, keys, sel, words = config.split("|")
+    if level >= 4:
+        return config
+    parts = spec.split(":")
+    op = parts[0]
+    rows, right, keys, sel, words = int(rows), int(right), int(keys), float(sel), int(words)
+    w = (2.0, 1.0, 0.5, 0.25)[level]                     # bin width in log2 units: x4, x2, x1.41, x1.19
+    lb = lambda x, f=1.0: math.floor(math.log2(max(1e-9, x)) / (w * f))
+    key = [op, source, parts[1] if len(parts) == 3 else "", lb(rows), lb(words, 1.5)]
+    if len(parts) == 3:
+        key.append(lb(int(parts[2])))
     if op == "filter":
-        sel = rng.choice([0.001, 0.005, 0.01] + [round(i * 0.05, 2) for i in range(1, 21)])
-    elif op in ("projection", "sqltostream"):
-        words = rng.choice([1, 2, 4, 8, 16, 32, 64])  # row width: bytes sent to Java
-    elif op == "join":
-        right = rng.choice([r for r in ROW_LEVELS if rows / 10 <= r <= rows * 10])
-        keys = max(1, rows // rng.choice([1, 2, 10, 100]))
-        if rows * right / keys > MAX_OUT:
-            return None
-    return f"{res}|{op}|table|{rows}|{right}|{keys}|{sel}|{words}"
+        key.append(("low", sel) if sel < 0.03 else math.floor(sel / (0.25, 0.1, 0.05, 0.02)[level]))
+    if op in KEYED:
+        key.append(lb(rows / keys, 2))                    # input rows per key
+    if op == "join":
+        key += [lb(right / rows), lb(rows * right / keys / max(rows, right), 2)]
+    if op in ("union", "cartesian"):
+        key.append(lb(right))
+    # the setting: main vs. other at the coarse levels, the exact setting at the fine ones
+    key.append(res if level >= 2 else (res == main_res))
+    return tuple(key)
 
 
-def postgres_list(rng, cores, mem_gb, count):
-    heap = "4g" if mem_gb >= 16 else "2g"
-    main = f"{heap}:G1:p0"
-    others = [f"{heap}:G1:p{n}{i}" for n in (0, 2, 4) if n <= cores for i in ("", "i") if f"p{n}{i}" != "p0"]
-    seen, out = set(), []
-    while len(out) < count:
-        before = len(out)
-        for op in rng.sample(PG_OPS, len(PG_OPS)):
-            for attempt in range(300):
-                c = postgres_sample(rng, op, main, others, 0.6 if attempt < 100 else 0.0)
-                if c and c not in seen:
-                    seen.add(c)
-                    out.append(c)
-                    break
-            if len(out) >= count:
-                break
-        if len(out) == before:
-            break
-    return out
+class Spread:
+    """Accepts a config only if its cell is empty at the operator's current level; refines when an operator is full."""
+
+    def __init__(self, main_res=None):
+        self.main_res = main_res
+        self.taken = [set() for _ in range(LEVELS)]
+        self.level = {}
+
+    def try_add(self, op, config):
+        lvl = self.level.get(op, 0)
+        if cell(config, lvl, self.main_res) in self.taken[lvl]:
+            return False
+        for l in range(LEVELS):
+            self.taken[l].add(cell(config, l, self.main_res))
+        return True
+
+    def refine(self, op):
+        """Called when no new config was found for op; False when op is exhausted at the finest level."""
+        lvl = self.level.get(op, 0)
+        if lvl + 1 >= LEVELS:
+            return False
+        self.level[op] = lvl + 1
+        return True
 
 
-def cluster_list(rng, shapes, driver_heap, exec_heap, count):
+def est_ns_per_row(spec, words):
+    """Rough single-thread ns per input row of a map / filter / flatmap plan (scan + parse + operator + UDF)."""
+    parts = spec.split(":")
+    ns = 200.0 + (40.0 * words if parts[0] == "flatmap" else 20.0)
+    if len(parts) == 3:
+        fixed, per, text = UDF_NS[parts[1]]
+        ns += fixed + per * int(parts[2]) * (words / 8 if text else 1)
+    return ns * SERVER_SLOWDOWN
+
+
+def skip(platform, config):
+    # Java: count over a collection source is answered from the collection's size (Stream.count() of a SIZED stream
+    # runs no element through the plan), so no row reaches the operator and there is nothing to measure.
+    if platform == "java" and "|count|collection|" in config:
+        return True
+    # Spark: cartesian re-reads and re-parses its right input once per left row (CartesianRDD recomputes the right
+    # partition for every left element; Wayang does not cache it), so a text input costs left x right reads. Old data:
+    # 1.5M re-read rows = 2.3 s per run. Keep text cartesians on Spark to <= 2M output rows.
+    f = config.split("|")
+    if platform != "java" and f[1] == "cartesian" and f[2] == "text" and int(f[3]) * int(f[4]) > 2_000_000:
+        return True
+    return False
+
+
+def shape_list(rng, shapes, driver_heap, exec_heap, count):
     """count data configs, each once per shape (shape order shuffled per config), operators round-robin."""
-    seen, out = set(), []
-    while len(seen) < count:
-        before = len(seen)
-        for op in rng.sample(OPS, len(OPS)):
-            for _ in range(300):
-                d = sample_data(rng, op, exec_heap)
-                if d and d not in seen:
-                    seen.add(d)
-                    out += [f"{driver_heap}:G1:{s}|{d}" for s in rng.sample(shapes, len(shapes))]
-                    break
-            if len(seen) >= count:
+    spread, done, out, n = Spread("x"), set(), [], 0
+    while n < count:
+        before = n
+        for op in rng.sample(ROTATION, len(ROTATION)):
+            while op not in done:
+                for _ in range(300):
+                    d = sample_data(rng, op, exec_heap)
+                    if d and not skip("spark-k8s", "x|" + d) and spread.try_add(op, "x|" + d):
+                        out += [f"{driver_heap}:G1:{s}|{d}" for s in rng.sample(shapes, len(shapes))]
+                        n += 1
+                        break
+                else:
+                    if not spread.refine(op):
+                        done.add(op)
+                    continue
                 break
-        if len(seen) == before:
+            if n >= count:
+                break
+        if n == before:
             break
     return out
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--platform", choices=["java", "spark", "spark-cluster", "postgres"], required=True)
-    ap.add_argument("--cores", type=int, help="cores of the server (java, spark)")
-    ap.add_argument("--mem-gb", type=int, help="RAM of the server in GB (java, spark)")
+    ap.add_argument("--platform", choices=["java", "spark", "spark-k8s"], required=True)
+    ap.add_argument("--cores", type=int, help="CPUs of one lane (java, spark)")
+    ap.add_argument("--mem-gb", type=int, help="memory of one lane in GB (java, spark)")
     ap.add_argument("--count", type=int, default=60000)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--shapes", help='spark-cluster: cluster shapes "NxC ...", e.g. "1x6 2x6 3x6"')
-    ap.add_argument("--driver-heap", default="8g", help="spark-cluster: heap of the driver (default 8g)")
-    ap.add_argument("--executor-memory-gb", type=int, default=4, help="spark-cluster: heap of each executor")
+    ap.add_argument("--shapes", help='spark-k8s: cluster shapes "NxC ...", e.g. "1x4 2x4 4x4"')
+    ap.add_argument("--driver-heap", default="8g", help="spark-k8s: heap of the driver (default 8g)")
+    ap.add_argument("--executor-memory-gb", type=int, default=4, help="spark-k8s: heap of each executor")
     ap.add_argument("--max-heap-gb", type=float, help="java, spark: largest heap to use (default: a third of --mem-gb)")
     args = ap.parse_args()
     rng = random.Random(args.seed)
-    if args.platform == "spark-cluster":
+    if args.platform == "spark-k8s":
         shapes = (args.shapes or "").split()
         if not shapes or not all(s.count("x") == 1 and all(p.isdigit() and int(p) > 0 for p in s.split("x")) for s in shapes):
-            ap.error('--shapes "NxC ..." is needed for spark-cluster')
-        out = cluster_list(rng, shapes, args.driver_heap, f"{args.executor_memory_gb}g", args.count)
-        print(f"# spark-cluster: {len(out) // len(shapes)} data configs x {len(shapes)} shapes, seed {args.seed}", file=sys.stderr)
+            ap.error('--shapes "NxC ..." is needed for spark-k8s')
+        out = shape_list(rng, shapes, args.driver_heap, f"{args.executor_memory_gb}g", args.count)
+        print(f"# spark-k8s: {len(out) // len(shapes)} data configs x {len(shapes)} shapes, seed {args.seed}", file=sys.stderr)
         print("\n".join(out))
         return
     if args.cores is None or args.mem_gb is None:
         ap.error("--cores and --mem-gb are needed")
-    if args.platform == "postgres":
-        out = postgres_list(rng, args.cores, args.mem_gb, args.count)
-        print(f"# postgres: {len(out)} configs, seed {args.seed}", file=sys.stderr)
-        print("\n".join(out))
-        return
     main_res, others = settings(args.platform, args.cores, args.mem_gb, args.max_heap_gb)
-    seen, out = set(), []
-    # Operators round-robin (reshuffled each round), so every prefix of the list is balanced across
-    # operators: a run that only gets through the first 15k configs is still an even sample.
+    spread, done, out = Spread(main_res), set(), []
+    # Operators round-robin (reshuffled each round), so every prefix of the list is balanced across operators.
     while len(out) < args.count:
         before = len(out)
-        for op in rng.sample(OPS, len(OPS)):
-            for attempt in range(300):
-                # Prefer the main setting; once its unique configs for this operator run out, use others.
-                c = sample(rng, op, main_res, others, p_main=0.6 if attempt < 100 else 0.0)
-                # Java: count over a collection source is answered from the collection's size (Stream.count() of a
-                # SIZED stream runs no element through the plan), so no row ever reaches the operator and there is
-                # no execution window to measure. Not a cost to learn: left out (Spark does iterate: kept there).
-                if c and args.platform == "java" and "|count|collection|" in c:
+        for op in rng.sample(ROTATION, len(ROTATION)):
+            while op not in done:
+                for attempt in range(300):
+                    # Prefer the main setting; once its free cells for this operator run out, use others.
+                    c = sample(rng, op, main_res, others, p_main=0.5 if attempt < 100 else 0.0)
+                    if c and not skip(args.platform, c) and spread.try_add(op, c):
+                        out.append(c)
+                        break
+                else:
+                    if not spread.refine(op):   # every cell full at the finest level: op is exhausted
+                        done.add(op)
                     continue
-                if c and c not in seen:
-                    seen.add(c)
-                    out.append(c)
-                    break
+                break
             if len(out) >= args.count:
                 break
         if len(out) == before:

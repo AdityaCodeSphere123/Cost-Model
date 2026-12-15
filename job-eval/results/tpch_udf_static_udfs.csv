@@ -1,0 +1,61 @@
+query,config,op,ns,via,kind,analysis,probe_ns,rows,analysis_ms,probe_ms
+Q1,probe,JavaMap[Parse lineitem],1085.0,probe,-,-,1085.0,1000,0.0,108.2
+Q1,probe,JavaFilter[Filter by shipdate],2.6,probe,-,-,2.6,1000,0.0,102.7
+Q1,probe,JavaMap[Project attributes],8.6,probe,-,-,8.6,988,0.0,102.3
+Q1,probe,JavaMap[Finalize aggregation],NaN,probe,-,-,NaN,0,0.0,0.1
+Q1,static-cold,JavaMap[Parse lineitem],1072.7,probe,DATA_DEPENDENT,"451 instr, 6 loops, 5 alloc, 5 methods, calls{cheap=21 scan=33 parse=11 date=3 string_build=1 library=1}",1072.7,1000,9.9,110.5
+Q1,static-cold,JavaFilter[Filter by shipdate],2.3,static,TRIVIAL,"8 instr, 0 loops, 0 alloc, 1 methods, calls{}",NaN,0,0.7,0.0
+Q1,static-cold,JavaMap[Project attributes],7.9,static,TRIVIAL,"71 instr, 0 loops, 1 alloc, 2 methods, calls{cheap=1}",NaN,0,0.8,0.0
+Q1,static-cold,JavaMap[Finalize aggregation],3.2,static,TRIVIAL,"26 instr, 0 loops, 0 alloc, 1 methods, calls{}",NaN,0,0.8,0.0
+Q1,static-warm,JavaMap[Parse lineitem],1072.7,cache,DATA_DEPENDENT,"451 instr, 6 loops, 5 alloc, 5 methods, calls{cheap=21 scan=33 parse=11 date=3 string_build=1 library=1}",NaN,0,10.1,4.4
+Q1,static-warm,JavaFilter[Filter by shipdate],2.3,static,TRIVIAL,"8 instr, 0 loops, 0 alloc, 1 methods, calls{}",NaN,0,0.7,0.0
+Q1,static-warm,JavaMap[Project attributes],7.9,static,TRIVIAL,"71 instr, 0 loops, 1 alloc, 2 methods, calls{cheap=1}",NaN,0,0.8,0.0
+Q1,static-warm,JavaMap[Finalize aggregation],3.2,static,TRIVIAL,"26 instr, 0 loops, 0 alloc, 1 methods, calls{}",NaN,0,0.6,0.0
+Q1,compare,JavaMap[Parse lineitem],1079.0,probe,DATA_DEPENDENT,"451 instr, 6 loops, 5 alloc, 5 methods, calls{cheap=21 scan=33 parse=11 date=3 string_build=1 library=1}",1079.0,1000,10.2,105.9
+Q1,compare,JavaFilter[Filter by shipdate],2.3,static,TRIVIAL,"8 instr, 0 loops, 0 alloc, 1 methods, calls{}",2.5,1000,0.7,102.7
+Q1,compare,JavaMap[Project attributes],7.9,static,TRIVIAL,"71 instr, 0 loops, 1 alloc, 2 methods, calls{cheap=1}",8.7,988,0.9,102.3
+Q1,compare,JavaMap[Finalize aggregation],3.2,static,TRIVIAL,"26 instr, 0 loops, 0 alloc, 1 methods, calls{}",NaN,0,0.7,0.1
+Q3,probe,JavaMap[Parse orders],379.0,probe,-,-,379.0,1000,0.0,132.8
+Q3,probe,JavaMap[Parse customers],159.7,probe,-,-,159.7,1000,0.0,102.2
+Q3,probe,JavaMap[Parse line items],1037.2,probe,-,-,1037.2,1000,0.0,100.8
+Q3,probe,JavaFilter[Filter orders],3.5,probe,-,-,3.5,1000,0.0,101.5
+Q3,probe,JavaFilter[Filter customers],5.6,probe,-,-,5.6,1000,0.0,101.0
+Q3,probe,JavaFilter[Filter line items],4.5,probe,-,-,4.5,1000,0.0,101.7
+Q3,probe,JavaMap[Project orders],20.9,probe,-,-,20.9,489,0.0,101.4
+Q3,probe,JavaMap[Project customers],6.8,probe,-,-,6.8,220,0.0,101.0
+Q3,probe,JavaMap[Project line items],9.1,probe,-,-,9.1,535,0.0,102.9
+Q3,probe,JavaMap[Project customer-order join product],NaN,probe,-,-,NaN,0,0.0,0.1
+Q3,probe,JavaMap[Project CO-line-item join product],NaN,probe,-,-,NaN,0,0.0,0.0
+Q3,static-cold,JavaMap[Parse orders],451.9,probe,DATA_DEPENDENT,"206 instr, 0 loops, 11 alloc, 7 methods, calls{cheap=10 scan=15 string_build=5 collection=4 library=9}",451.9,1000,15.1,111.3
+Q3,static-cold,JavaMap[Parse customers],160.7,probe,DATA_DEPENDENT,"89 instr, 0 loops, 4 alloc, 4 methods, calls{cheap=5 scan=8}",160.7,1000,1.8,103.1
+Q3,static-cold,JavaMap[Parse line items],973.0,probe,DATA_DEPENDENT,"313 instr, 0 loops, 18 alloc, 8 methods, calls{cheap=15 scan=23 string_build=12 collection=6 library=11}",973.0,1000,2.8,101.6
+Q3,static-cold,JavaFilter[Filter orders],5.4,static,TRIVIAL,"22 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2}",NaN,0,1.7,0.0
+Q3,static-cold,JavaFilter[Filter customers],4.5,probe,DATA_DEPENDENT,"31 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2 scan=1}",4.5,1000,1.0,102.7
+Q3,static-cold,JavaFilter[Filter line items],5.4,static,TRIVIAL,"22 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2}",NaN,0,1.2,0.0
+Q3,static-cold,JavaMap[Project orders],15.6,static,TRIVIAL,"33 instr, 0 loops, 5 alloc, 6 methods, calls{cheap=5}",NaN,0,1.0,0.0
+Q3,static-cold,JavaMap[Project customers],5.1,static,TRIVIAL,"15 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=1}",NaN,0,1.0,0.0
+Q3,static-cold,JavaMap[Project line items],5.7,static,TRIVIAL,"28 instr, 0 loops, 1 alloc, 5 methods, calls{cheap=1}",NaN,0,1.3,0.0
+Q3,static-cold,JavaMap[Project customer-order join product],2.4,static,TRIVIAL,"9 instr, 0 loops, 0 alloc, 2 methods, calls{}",NaN,0,0.7,0.0
+Q3,static-cold,JavaMap[Project CO-line-item join product],6.5,static,TRIVIAL,"44 instr, 0 loops, 1 alloc, 3 methods, calls{cheap=8}",NaN,0,1.1,0.0
+Q3,static-warm,JavaMap[Parse orders],451.9,cache,DATA_DEPENDENT,"206 instr, 0 loops, 11 alloc, 7 methods, calls{cheap=10 scan=15 string_build=5 collection=4 library=9}",NaN,0,12.1,4.9
+Q3,static-warm,JavaMap[Parse customers],160.7,cache,DATA_DEPENDENT,"89 instr, 0 loops, 4 alloc, 4 methods, calls{cheap=5 scan=8}",NaN,0,1.7,0.1
+Q3,static-warm,JavaMap[Parse line items],973.0,cache,DATA_DEPENDENT,"313 instr, 0 loops, 18 alloc, 8 methods, calls{cheap=15 scan=23 string_build=12 collection=6 library=11}",NaN,0,3.0,0.1
+Q3,static-warm,JavaFilter[Filter orders],5.4,static,TRIVIAL,"22 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2}",NaN,0,1.4,0.0
+Q3,static-warm,JavaFilter[Filter customers],4.5,cache,DATA_DEPENDENT,"31 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2 scan=1}",NaN,0,5.8,1.5
+Q3,static-warm,JavaFilter[Filter line items],5.4,static,TRIVIAL,"22 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2}",NaN,0,1.0,0.0
+Q3,static-warm,JavaMap[Project orders],15.6,static,TRIVIAL,"33 instr, 0 loops, 5 alloc, 6 methods, calls{cheap=5}",NaN,0,1.0,0.0
+Q3,static-warm,JavaMap[Project customers],5.1,static,TRIVIAL,"15 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=1}",NaN,0,0.9,0.0
+Q3,static-warm,JavaMap[Project line items],5.7,static,TRIVIAL,"28 instr, 0 loops, 1 alloc, 5 methods, calls{cheap=1}",NaN,0,1.2,0.0
+Q3,static-warm,JavaMap[Project customer-order join product],2.4,static,TRIVIAL,"9 instr, 0 loops, 0 alloc, 2 methods, calls{}",NaN,0,0.7,0.0
+Q3,static-warm,JavaMap[Project CO-line-item join product],6.5,static,TRIVIAL,"44 instr, 0 loops, 1 alloc, 3 methods, calls{cheap=8}",NaN,0,1.0,0.0
+Q3,compare,JavaMap[Parse orders],387.7,probe,DATA_DEPENDENT,"206 instr, 0 loops, 11 alloc, 7 methods, calls{cheap=10 scan=15 string_build=5 collection=4 library=9}",387.7,1000,12.3,128.2
+Q3,compare,JavaMap[Parse customers],160.7,probe,DATA_DEPENDENT,"89 instr, 0 loops, 4 alloc, 4 methods, calls{cheap=5 scan=8}",160.7,1000,2.0,101.6
+Q3,compare,JavaMap[Parse line items],1045.1,probe,DATA_DEPENDENT,"313 instr, 0 loops, 18 alloc, 8 methods, calls{cheap=15 scan=23 string_build=12 collection=6 library=11}",1045.1,1000,2.8,101.8
+Q3,compare,JavaFilter[Filter orders],5.4,static,TRIVIAL,"22 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2}",3.9,1000,1.7,101.6
+Q3,compare,JavaFilter[Filter customers],5.4,probe,DATA_DEPENDENT,"31 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2 scan=1}",5.4,1000,1.3,102.6
+Q3,compare,JavaFilter[Filter line items],5.4,static,TRIVIAL,"22 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=2}",4.8,1000,1.3,101.8
+Q3,compare,JavaMap[Project orders],15.6,static,TRIVIAL,"33 instr, 0 loops, 5 alloc, 6 methods, calls{cheap=5}",21.0,489,1.3,101.4
+Q3,compare,JavaMap[Project customers],5.1,static,TRIVIAL,"15 instr, 0 loops, 1 alloc, 4 methods, calls{cheap=1}",7.0,220,1.2,101.0
+Q3,compare,JavaMap[Project line items],5.7,static,TRIVIAL,"28 instr, 0 loops, 1 alloc, 5 methods, calls{cheap=1}",9.2,535,1.2,103.2
+Q3,compare,JavaMap[Project customer-order join product],2.4,static,TRIVIAL,"9 instr, 0 loops, 0 alloc, 2 methods, calls{}",NaN,0,0.8,0.0
+Q3,compare,JavaMap[Project CO-line-item join product],6.5,static,TRIVIAL,"44 instr, 0 loops, 1 alloc, 3 methods, calls{cheap=8}",NaN,0,0.9,0.0

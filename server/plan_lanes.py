@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Splits the machine into profiling lanes that run at the same time without sharing CPUs.
+"""Splits the machine into profiling lanes that run at the same time without sharing CPUs, and plans the
+Kubernetes phase that runs alone in between.
 
     python3 plan_lanes.py --cpus 0-63 --mem-gb 200                 # automatic plan, as JSON
-    python3 plan_lanes.py --cpus 0-63 --mem-gb 200 --plan "cluster=10x3 java=4x2 spark=3x4 postgres=2x6"
+    python3 plan_lanes.py --cpus 0-63 --mem-gb 200 --plan "java=10x2 spark=5x8" --k8s-shapes "1x4 2x4 4x4"
     python3 plan_lanes.py ... --text                                # human-readable
 
-A lane is one profiler loop pinned (taskset) to its own CPUs:
+Lanes (lanes phase, all at once; each lane is one profiler loop pinned with taskset to its own CPUs):
   java      one JVM at a time (Wayang's Java platform runs the operator on one thread; the 2nd CPU takes GC/JIT)
   spark     Spark local mode, local[1..lane CPUs]
-  postgres  its own PostgreSQL server (own port, own data folder) + the Java side, both on the lane's CPUs, so the
-            database CPU the profiler reads belongs to this lane only
-  cluster   one Spark standalone cluster at a time: 2 CPUs for driver + master, then 1..10 executors of C CPUs
+
+Kubernetes phase (alone, the lanes are stopped; see collect.sh): Spark on Kubernetes in client mode, executor pods
+of N executors x C CPUs (one shape at a time, all shapes on the same data configs). Pods cannot be pinned with
+taskset, so they never run next to the lanes. Default shapes: N = 1, 2, 4, 8 executors of C0 CPUs, plus a fixed total
+of 4 x C0 CPUs split differently (16x1 .. 1x16 for C0 = 4), as far as they fit next to the driver's CPUs.
 
 Housekeeping: the last CPUs (one physical core by default, --housekeeping) belong to no lane. collect.sh runs
 itself, the merges and the status there, so that work never lands on a lane's CPUs during a measurement.
 
 CPUs are handed out by physical core (both hyperthreads of a core go to the same lane) and NUMA node in order,
-so lanes do not share a core's execution units. Memory is split: the cluster lane gets 40%, the other lanes share
-the rest in proportion to their CPUs; each lane's largest JVM heap is ~60% of its share.
+so lanes do not share a core's execution units. Memory is split between the lanes in proportion to their CPUs
+(Java CPUs count double: the big sort / group / join inputs need a large heap); each lane's largest heap is ~60% of
+its share. The Kubernetes phase has the whole memory budget.
 """
 import argparse
 import json
@@ -60,33 +64,35 @@ def heap_for(mem_gb):
     return best
 
 
-def auto_counts(k):
-    """Lane counts for k CPUs: (cluster executors, cores per executor, [(platform, lanes, cpus per lane)])."""
-    c = max(1, min(6, int((0.5 * k - 2) // 10)))
-    n_exec = 10
-    if 2 + 10 * c > k - 6:                       # small machine: fewer executors so the other lanes get CPUs
-        n_exec = max(1, (k - 8) // c // 1)
-        n_exec = min(10, n_exec)
-    rest = k - (2 + n_exec * c)
-    pg_c = 6 if rest >= 24 else (4 if rest >= 10 else 2)
-    n_java = max(1, round(rest * 0.25 / 2))
-    n_pg = max(1, round(rest * 0.375 / pg_c))
-    left = rest - 2 * n_java - pg_c * n_pg
-    while left < 2 and n_java > 1:              # keep at least 2 CPUs for a Spark lane
-        n_java -= 1
-        left += 2
-    spark_c = 4 if left >= 4 else max(2, left)
-    n_spark = max(1, left // spark_c)
-    return n_exec, c, [("java", n_java, 2), ("postgres", n_pg, pg_c), ("spark", n_spark, spark_c)]
+def auto_lanes(k):
+    """[(platform, lanes, cpus per lane)] for k CPUs: ~30% in 2-CPU Java lanes, the rest in Spark lanes of 8 (or 4, 2)."""
+    n_java = max(1, round(k * 0.3 / 2))
+    rest = k - 2 * n_java
+    spark_c = 8 if rest >= 16 else 4 if rest >= 8 else 2
+    n_spark = max(0, rest // spark_c)
+    n_java += (rest - n_spark * spark_c) // 2     # left-over CPUs: more Java lanes
+    return [("java", n_java, 2)] + ([("spark", n_spark, spark_c)] if n_spark else [])
+
+
+def auto_shapes(usable):
+    c0 = 4 if usable >= 32 else 2 if usable >= 16 else 1
+    total = 4 * c0
+    shapes = [(n, c0) for n in (1, 2, 4, 8) if n * c0 <= usable]
+    shapes += [(n, total // n) for n in (1, 2, 4, 8, 16) if n <= total and total % n == 0 and total <= usable]
+    out = []
+    for s in shapes:
+        if s not in out and s[0] * s[1] >= 2:
+            out.append(s)
+    return sorted(out, key=lambda s: (s[0] * s[1], s[0]))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cpus", required=True, help='logical CPUs to use, e.g. "0-63"')
     ap.add_argument("--mem-gb", type=float, required=True, help="memory to use in GB")
-    ap.add_argument("--plan", default="", help='e.g. "cluster=10x3 java=4x2 spark=3x4 postgres=2x6" (lanes x CPUs; '
-                                               'cluster=NxC: up to N executors of C CPUs; "cluster=0" = none)')
-    ap.add_argument("--base-port", type=int, default=7300, help="first port (Spark masters, PostgreSQL servers)")
+    ap.add_argument("--plan", default="", help='lanes by hand, e.g. "java=10x2 spark=5x8" (lanes x CPUs)')
+    ap.add_argument("--k8s-shapes", default="", help='Kubernetes shapes "NxC ...", "0" = no Kubernetes phase (default: automatic)')
+    ap.add_argument("--k8s-reserve", type=int, default=-1, help="CPUs for the driver in the Kubernetes phase (default 4, 2 below 24 CPUs)")
     ap.add_argument("--housekeeping", type=int, default=-1,
                     help="CPUs kept free of lanes for collect.sh, merges and the OS (default: 2 on 24+ CPUs, 1 on 8+, else 0)")
     ap.add_argument("--text", action="store_true")
@@ -98,71 +104,69 @@ def main():
     cpus = cpus[:len(cpus) - hk_n]
     k = len(cpus)
     if a.plan:
-        n_exec, c, lanes = 0, 0, []
+        lanes = []
         for item in a.plan.split():
             name, _, val = item.partition("=")
-            if name == "cluster":
-                if val not in ("0", ""):
-                    n_exec, c = (int(x) for x in val.split("x"))
-            elif name in ("java", "spark", "postgres"):
-                n, per = (int(x) for x in val.split("x"))
+            if name not in ("java", "spark"):
+                sys.exit(f"unknown lane type '{name}' in --plan (java, spark)")
+            n, per = (int(x) for x in val.split("x"))
+            if n:
                 lanes.append((name, n, per))
-            else:
-                sys.exit(f"unknown lane type '{name}' in --plan")
     else:
-        n_exec, c, lanes = auto_counts(k)
-
-    need = (2 + n_exec * c if n_exec else 0) + sum(n * per for _, n, per in lanes)
+        lanes = auto_lanes(k)
+    need = sum(n * per for _, n, per in lanes)
     if need > k:
         sys.exit(f"the plan needs {need} CPUs but only {k} are available ({len(housekeeping)} more kept for "
                  f"housekeeping): use --plan with fewer lanes")
 
     mem = a.mem_gb
     plan = {"cpus_total": k + len(housekeeping), "mem_gb": mem, "housekeeping_cpus": housekeeping, "lanes": []}
+    weight = {"java": 2.0, "spark": 1.0}
+    total_w = sum(n * per * weight[p] for p, n, per in lanes)
     pos = 0
-    port = a.base_port
-    # Memory weight: Java lanes count double (one CPU, but the big sort / group / join inputs need a 4g+ heap).
-    weight = {"java": 2.0, "spark": 1.0, "postgres": 1.0}
-    rest_w = sum(n * per * weight[p] for p, n, per in lanes)
-    cluster_mem = 0.4 * mem if n_exec else 0
-    if n_exec:
-        # The executors need >= 1 GB heap each (same formula as run-cluster.sh): take more memory for the cluster
-        # lane if 40% is not enough, as long as the other lanes keep at least half; otherwise stop with a clear message.
-        driver = 8 if cluster_mem >= 64 else 4
-        need = (driver + 0.5 * (n_exec + 1) + 2 + n_exec * 1.2 * 1) / 0.75
-        if cluster_mem < need:
-            if need <= 0.5 * mem:
-                cluster_mem = need + 1
-            else:
-                fit = int((0.5 * mem * 0.75 - driver - 2.5) // 1.7)
-                hint = f"cluster={fit}x{c}" if fit >= 1 else "cluster=0"
-                sys.exit(f"{mem:.0f} GB memory is not enough for a cluster of {n_exec} executors ({need:.0f} GB) next to the "
-                         f"other lanes: use --plan with fewer executors (e.g. {hint}) or more --mem-gb")
-        take = cpus[pos:pos + 2 + n_exec * c]
-        pos += len(take)
-        plan["lanes"].append({"name": "cluster", "platform": "spark-cluster", "cpus": take, "reserve": 2,
-                              "executors": n_exec, "executor_cores": c, "mem_gb": round(cluster_mem, 1),
-                              "driver_heap": f"{driver}g", "port": port,
-                              "executor_heap_gb": max(1, min(8, int((cluster_mem * 0.75 - driver - 0.5 * (n_exec + 1) - 2)
-                                                                    / (n_exec * 1.2))))})
-        port += 10
-    other_mem = mem - cluster_mem
     for platform, n, per in lanes:
         for i in range(1, n + 1):
             take = cpus[pos:pos + per]
             pos += per
-            lane_mem = other_mem * per * weight[platform] / max(1, rest_w)
+            lane_mem = mem * per * weight[platform] / max(1, total_w)
             plan["lanes"].append({"name": f"{platform}-{i}", "platform": platform, "cpus": take,
-                                  "mem_gb": round(lane_mem, 1), "max_heap_gb": heap_for(lane_mem), "port": port})
-            port += 1
+                                  "mem_gb": round(lane_mem, 1), "max_heap_gb": heap_for(lane_mem)})
     plan["cpus_used"] = pos
+
+    # Kubernetes phase: all CPUs of this run (the lanes are stopped); the driver pinned to the first `reserve` of them.
+    if a.k8s_shapes.strip() != "0":
+        reserve = a.k8s_reserve if a.k8s_reserve >= 0 else (4 if k >= 24 else 2)
+        usable = k - reserve
+        if a.k8s_shapes.strip():
+            shapes = [tuple(int(x) for x in s.split("x")) for s in a.k8s_shapes.split()]
+        else:
+            shapes = auto_shapes(usable)
+        bad = [f"{n}x{c}" for n, c in shapes if n * c > usable]
+        if bad:
+            sys.exit(f"Kubernetes shapes {' '.join(bad)} need more than the {usable} CPUs left after the driver's {reserve}")
+        if shapes:
+            n_max = max(n for n, _ in shapes)
+            driver = 8 if mem >= 64 else 4
+            # 75% of memory for JVMs: the driver and per executor pod its heap + Spark's pod overhead (10%, >= 384 MB)
+            # + ~15% for the JVM itself. Every shape gets the same executor heap, so shapes compare directly.
+            heap = int((mem * 0.75 - driver - 2) / (n_max * 1.3))
+            if heap < 1:
+                sys.exit(f"{mem:.0f} GB is not enough for {n_max} executor pods next to a {driver} GB driver: "
+                         f"use --k8s-shapes with fewer executors")
+            plan["k8s"] = {"shapes": " ".join(f"{n}x{c}" for n, c in shapes), "reserve": reserve,
+                           "cpus": cpus, "driver_heap": f"{driver}g", "executor_heap_gb": min(8, heap),
+                           "mem_gb": round(mem, 1)}
     if a.text:
         print(f"{k + len(housekeeping)} CPUs, {mem:.0f} GB memory -> {len(plan['lanes'])} lanes, {pos} CPUs used, "
               f"housekeeping on CPUs {','.join(map(str, housekeeping)) or 'none'}")
         for l in plan["lanes"]:
-            extra = (f"executors 1..{l['executors']} x {l['executor_cores']} CPUs, {l['executor_heap_gb']}g each, driver {l['driver_heap']}"
-                     if l["platform"] == "spark-cluster" else f"heaps up to {l['max_heap_gb']}g")
-            print(f"  {l['name']:11} CPUs {len(l['cpus']):3}  memory {l['mem_gb']:6.1f} GB  port {l['port']}  {extra}")
+            print(f"  {l['name']:9} CPUs {len(l['cpus']):3}  memory {l['mem_gb']:6.1f} GB  heaps up to {l['max_heap_gb']}g")
+        if "k8s" in plan:
+            q = plan["k8s"]
+            print(f"  kubernetes phase (alone): shapes {q['shapes']}; executor heap {q['executor_heap_gb']}g each, "
+                  f"driver {q['driver_heap']} on {q['reserve']} CPUs")
+        else:
+            print("  no Kubernetes phase")
     else:
         print(json.dumps(plan, indent=1))
 

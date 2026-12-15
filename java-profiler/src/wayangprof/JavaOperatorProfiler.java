@@ -122,9 +122,17 @@ public final class JavaOperatorProfiler {
         NAMES.put("join", new String[]{"JoinOperator", "JavaJoinOperator"});
         NAMES.put("union", new String[]{"UnionAllOperator", "JavaUnionAllOperator"});
         NAMES.put("cartesian", new String[]{"CartesianOperator", "JavaCartesianOperator"});
+        // The source itself: N rows read by the source vs 1 row (see buildPlans); --source picks text or collection.
+        NAMES.put("source", new String[]{"TextFileSource", "JavaTextFileSource"});
     }
 
     static final Set<String> BINARY = new HashSet<>(Arrays.asList("join", "union", "cartesian"));
+
+    /** Wayang and Java execution operator of a config (the source operator depends on --source). */
+    static String[] names(Cfg c) {
+        if (c.op.equals("source") && c.source.equals("collection")) return new String[]{"CollectionSource", "JavaCollectionSource"};
+        return NAMES.get(c.op);
+    }
 
     // ------------------------------------------------------------------------------------------
     // Data
@@ -307,6 +315,14 @@ public final class JavaOperatorProfiler {
     /** JIT compile time of this JVM so far (all compiler threads), ms. */
     static long jitTotalMs() {
         return JIT != null && JIT.isCompilationTimeMonitoringSupported() ? JIT.getTotalCompilationTime() : 0;
+    }
+
+    /** JIT time inside a run's measured window, in % of its wall_exec_ns (0 when it is at most 1 ms). */
+    static double jitExecPct(Map<String, Object> m) {
+        Object j = m.get("jit_compile_exec_ms"), w = m.get("wall_exec_ns");
+        if (!(j instanceof Number) || !(w instanceof Number)) return 0;
+        double jit = ((Number) j).doubleValue();
+        return jit <= 1 ? 0 : 100.0 * jit / Math.max(1.0, ((Number) w).doubleValue() / 1e6);
     }
 
     /** GC time of this JVM so far (all collectors), ms. */
@@ -665,6 +681,27 @@ public final class JavaOperatorProfiler {
                     s.counters.put("lane_busy_ns", laneBusy);
                     s.gauges.put("lane_cpus", laneCpus);
                 }
+                // The same busy time in ns, from /proc/schedstat (7th field of each cpuN line: time tasks ran on that
+                // CPU), without /proc/stat's 10 ms ticks, so short runs can be judged too (common/run_checks.py).
+                try {
+                    long sysRun = 0, laneRun = 0;
+                    int n = 0;
+                    for (String l : Files.readAllLines(proc.resolve("schedstat"))) {
+                        if (!l.startsWith("cpu")) continue;
+                        String[] c = l.trim().split("\\s+");
+                        if (c.length < 8 || !Character.isDigit(c[0].charAt(3))) continue;
+                        long run = Long.parseLong(c[7]);
+                        sysRun += run;
+                        n++;
+                        if (allowed.contains(Integer.parseInt(c[0].substring(3)))) laneRun += run;
+                    }
+                    if (n == machineCpus && n > 0) {
+                        s.counters.put("sys_run_ns", sysRun);
+                        if (laneCpus > 0 && laneCpus < machineCpus) s.counters.put("lane_run_ns", laneRun);
+                    }
+                } catch (Exception e) {
+                    // no /proc/schedstat (kernel without schedstats): the tick counters above are used
+                }
                 // RAPL energy of the whole CPU package (not only this process), if readable.
                 Path rapl = Paths.get(RAPL_PATH);
                 if (Files.isReadable(rapl)) {
@@ -694,6 +731,8 @@ public final class JavaOperatorProfiler {
         int words = 8;                   // words per row (flatmap fan-out and row width)
         int warmup = 3;
         int reps = 7;
+        int maxReps = 0;                 // adaptive pairs: up to this many while the cost is unclear (0 = off)
+        double maxRepSec = 120;          // and at most this long measuring pairs
         Path dataDir = Paths.get("data");
         Path out = Paths.get("raw.csv");
         Path tmpDir = Paths.get(System.getProperty("java.io.tmpdir"));
@@ -709,6 +748,10 @@ public final class JavaOperatorProfiler {
         // configs are measured with JIT-compiled code too. At most maxExtraWarmup runs or 10 s.
         long minWarmupRows = 3_000_000;
         int maxExtraWarmup = 20;
+        // JIT-quiet warm-up (see main): rounds until JIT time < jitQuietPct % of a round's wall time.
+        double jitQuietPct = 5;            // validate_data.py warns at 10%
+        int maxJitWarmup = 15;
+        long jitWarmupSec = 60;
         long spinUpMs = 50;              // CPU spin right before every measured run, see spinUp()
 
         boolean binary() {
@@ -742,6 +785,8 @@ public final class JavaOperatorProfiler {
                 case "--words": c.words = Integer.parseInt(v); i++; break;
                 case "--warmup": c.warmup = Integer.parseInt(v); i++; break;
                 case "--reps": c.reps = Integer.parseInt(v); i++; break;
+                case "--max-reps": c.maxReps = Integer.parseInt(v); i++; break;
+                case "--max-rep-sec": c.maxRepSec = Double.parseDouble(v); i++; break;
                 case "--data-dir": c.dataDir = Paths.get(v); i++; break;
                 case "--out": c.out = Paths.get(v); i++; break;
                 case "--tmp-dir": c.tmpDir = Paths.get(v); i++; break;
@@ -754,6 +799,9 @@ public final class JavaOperatorProfiler {
                 case "--udf": c.udf = v; i++; break;
                 case "--min-warmup-rows": c.minWarmupRows = Long.parseLong(v); i++; break;
                 case "--max-extra-warmup": c.maxExtraWarmup = Integer.parseInt(v); i++; break;
+                case "--jit-quiet-pct": c.jitQuietPct = Double.parseDouble(v); i++; break;
+                case "--max-jit-warmup": c.maxJitWarmup = Integer.parseInt(v); i++; break;
+                case "--jit-warmup-sec": c.jitWarmupSec = Long.parseLong(v); i++; break;
                 case "--spin-up-ms": c.spinUpMs = Long.parseLong(v); i++; break;
                 case "-h": case "--help": usage(); System.exit(0); break;
                 default: System.err.println("Unknown argument: " + a); usage(); System.exit(2);
@@ -783,9 +831,9 @@ public final class JavaOperatorProfiler {
 
     static void usage() {
         System.err.println("Usage: JavaOperatorProfiler --op <op> [--source text|collection] [--rows N] [--right-rows N]\n"
-                + "         [--keys K] [--sel S] [--words W] [--warmup N] [--reps N] [--data-dir D] [--out raw.csv]\n"
+                + "         [--keys K] [--sel S] [--words W] [--warmup N] [--reps N] [--max-reps N] [--max-rep-sec S] [--data-dir D] [--out raw.csv]\n"
                 + "         [--tmp-dir D] [--pidrusage path] [--cold-cmd \"sudo -n purge\"] [--resource label] [--tag t]\n"
-                + "         [--min-warmup-rows N] [--max-extra-warmup N] [--spin-up-ms 50]\n"
+                + "         [--min-warmup-rows N] [--max-extra-warmup N] [--jit-quiet-pct 5] [--max-jit-warmup 15] [--jit-warmup-sec 60] [--spin-up-ms 50]\n"
                 + "         [--estimate-only]   (write only Wayang's estimates for the baseline and operator plan to --out)\n"
                 + "Operators: " + NAMES.keySet());
     }
@@ -798,6 +846,8 @@ public final class JavaOperatorProfiler {
         String leftUrl, rightUrl;            // text mode
         List<Row> leftRows, rightRows;       // collection mode
         long leftBytes, rightBytes;          // size of the input on disk (text) or as text (collection)
+        String tinyUrl;                      // op "source": the baseline's 1-row input
+        List<Row> tinyRows;
     }
 
     /** source -> parse/tap. Returns the tap operator; its output 0 carries Rows. */
@@ -869,7 +919,21 @@ public final class JavaOperatorProfiler {
     // functions. Their cost per row is measured on a sample (UdfCostProbe) and written as udf_ns_per_row.
     // ------------------------------------------------------------------------------------------
 
-    static final List<String> UDFS = List.of("plain", "csv", "date", "regex", "split", "burn");
+    // Families by what the static analysis (UdfStaticAnalysis) calls them, so the data has every kind:
+    //   trivial: arith, cmp (math up to 8 terms)   fixed: decimal (math at 16 terms: > 300 instructions)
+    //   data-dependent: csv, date, regex, split, burn, substr, concat, lookup
+    // arith / cmp / math / decimal are straight-line code (no loop): work = number of unrolled terms (1, 2, 4, 8, 16).
+    static final List<String> UDFS = List.of("plain", "csv", "date", "regex", "split", "burn",
+            "arith", "cmp", "math", "decimal", "substr", "concat", "lookup");
+
+    /** A small dimension table for the lookup family (key -> name), like a join with a tiny table inside a UDF. */
+    static final int DIM_SIZE = 1000;
+    static final java.util.HashMap<Integer, String> DIM = new java.util.HashMap<>();
+    static final java.util.HashSet<Integer> DIM_LENGTHS = new java.util.HashSet<>();
+    static {
+        for (int i = 0; i < DIM_SIZE; i++) DIM.put(i, "name-" + Integer.toString(i * 7919, 36));
+        for (int i = 0; i < 400; i += 3) DIM_LENGTHS.add(i);
+    }
     static final Set<String> UDF_OPS = Set.of("map", "filter", "flatmap");
 
     /** Not final, so the JIT cannot prove that a comparison with it is always false and drop the work. */
@@ -891,7 +955,7 @@ public final class JavaOperatorProfiler {
      * Work of a UDF family, repeated {@code work} times per row; the result depends on the row so it cannot be
      * hoisted. csv: write the row as a |-separated line with a date and parse it back, as a TPC-H parse map does.
      * date: parse a date string and do calendar arithmetic (GregorianCalendar, as the TPC-H examples do). regex: find
-     * matching words in the text. split: split the text into words and upper-case them. burn: CPU loop of work
+     * matching words in the text. split: split the text into words and upper-case them. burn: CPU loop of work x BURN_UNIT
      * iterations (not repeated).
      */
     static RowWork rowWork(String udf, long work) {
@@ -941,12 +1005,125 @@ public final class JavaOperatorProfiler {
                 };
             case "burn":
                 return r -> {
-                    burn(work);
+                    burn(work * BURN_UNIT);   // work 1 .. 16 -> ~0.3 .. 6 us per row, the range of the other families
                     return BURN_SINK ^ r.id;
+                };
+            case "arith":
+                switch (n) {
+                    case 1: return r -> { long h = 0; h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 0e-3) * (1.0 + (r.id % 9) * 0.01)); return h; };
+                    case 2: return r -> { long h = 0; h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 0e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 1e-3) * (1.0 + (r.id % 9) * 0.01)); return h; };
+                    case 4: return r -> { long h = 0; h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 0e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 1e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 2e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 3e-3) * (1.0 + (r.id % 9) * 0.01)); return h; };
+                    case 8: return r -> { long h = 0; h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 0e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 1e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 2e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 3e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 4e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 5e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 6e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 7e-3) * (1.0 + (r.id % 9) * 0.01)); return h; };
+                    case 16: return r -> { long h = 0; h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 0e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 1e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 2e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 3e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 4e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 5e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 6e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 7e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 8e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 9e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 10e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 11e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 12e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 13e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 14e-3) * (1.0 + (r.id % 9) * 0.01)); h += (long) (r.value * (1.0 - (r.key % 11) * 0.01 + 15e-3) * (1.0 + (r.id % 9) * 0.01)); return h; };
+                    default: throw new IllegalArgumentException("arith needs work 1, 2, 4, 8 or 16, not " + n);
+                }
+            case "cmp":
+                switch (n) {
+                    case 1: return r -> { long h = 0; h += (((r.key % 13) < 5 && r.value > 0.0) || (r.id & 255) == 0) ? 1 : 0; return h; };
+                    case 2: return r -> { long h = 0; h += (((r.key % 13) < 5 && r.value > 0.0) || (r.id & 255) == 0) ? 1 : 0; h += (((r.key % 14) < 6 && r.value > 100.0) || (r.id & 255) == 1) ? 2 : 0; return h; };
+                    case 4: return r -> { long h = 0; h += (((r.key % 13) < 5 && r.value > 0.0) || (r.id & 255) == 0) ? 1 : 0; h += (((r.key % 14) < 6 && r.value > 100.0) || (r.id & 255) == 1) ? 2 : 0; h += (((r.key % 15) < 7 && r.value > 200.0) || (r.id & 255) == 2) ? 3 : 0; h += (((r.key % 16) < 8 && r.value > 300.0) || (r.id & 255) == 3) ? 4 : 0; return h; };
+                    case 8: return r -> { long h = 0; h += (((r.key % 13) < 5 && r.value > 0.0) || (r.id & 255) == 0) ? 1 : 0; h += (((r.key % 14) < 6 && r.value > 100.0) || (r.id & 255) == 1) ? 2 : 0; h += (((r.key % 15) < 7 && r.value > 200.0) || (r.id & 255) == 2) ? 3 : 0; h += (((r.key % 16) < 8 && r.value > 300.0) || (r.id & 255) == 3) ? 4 : 0; h += (((r.key % 17) < 9 && r.value > 400.0) || (r.id & 255) == 4) ? 5 : 0; h += (((r.key % 18) < 10 && r.value > 500.0) || (r.id & 255) == 5) ? 6 : 0; h += (((r.key % 19) < 11 && r.value > 600.0) || (r.id & 255) == 6) ? 7 : 0; h += (((r.key % 20) < 5 && r.value > 700.0) || (r.id & 255) == 7) ? 8 : 0; return h; };
+                    case 16: return r -> { long h = 0; h += (((r.key % 13) < 5 && r.value > 0.0) || (r.id & 255) == 0) ? 1 : 0; h += (((r.key % 14) < 6 && r.value > 100.0) || (r.id & 255) == 1) ? 2 : 0; h += (((r.key % 15) < 7 && r.value > 200.0) || (r.id & 255) == 2) ? 3 : 0; h += (((r.key % 16) < 8 && r.value > 300.0) || (r.id & 255) == 3) ? 4 : 0; h += (((r.key % 17) < 9 && r.value > 400.0) || (r.id & 255) == 4) ? 5 : 0; h += (((r.key % 18) < 10 && r.value > 500.0) || (r.id & 255) == 5) ? 6 : 0; h += (((r.key % 19) < 11 && r.value > 600.0) || (r.id & 255) == 6) ? 7 : 0; h += (((r.key % 20) < 5 && r.value > 700.0) || (r.id & 255) == 7) ? 8 : 0; h += (((r.key % 21) < 6 && r.value > 800.0) || (r.id & 255) == 8) ? 9 : 0; h += (((r.key % 22) < 7 && r.value > 900.0) || (r.id & 255) == 9) ? 10 : 0; h += (((r.key % 23) < 8 && r.value > 1000.0) || (r.id & 255) == 10) ? 11 : 0; h += (((r.key % 24) < 9 && r.value > 1100.0) || (r.id & 255) == 11) ? 12 : 0; h += (((r.key % 25) < 10 && r.value > 1200.0) || (r.id & 255) == 12) ? 13 : 0; h += (((r.key % 26) < 11 && r.value > 1300.0) || (r.id & 255) == 13) ? 14 : 0; h += (((r.key % 27) < 5 && r.value > 1400.0) || (r.id & 255) == 14) ? 15 : 0; h += (((r.key % 28) < 6 && r.value > 1500.0) || (r.id & 255) == 15) ? 16 : 0; return h; };
+                    default: throw new IllegalArgumentException("cmp needs work 1, 2, 4, 8 or 16, not " + n);
+                }
+            case "math":
+                switch (n) {
+                    case 1: return r -> { long h = 0; h += (long) (Math.sqrt(r.value + 0) * 100.0 + Math.log1p(r.key + 0) * 10.0 + Math.exp(-((r.id + 0) % 7) * 0.1)); return h; };
+                    case 2: return r -> { long h = 0; h += (long) (Math.sqrt(r.value + 0) * 100.0 + Math.log1p(r.key + 0) * 10.0 + Math.exp(-((r.id + 0) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 1) * 100.0 + Math.log1p(r.key + 1) * 10.0 + Math.exp(-((r.id + 1) % 7) * 0.1)); return h; };
+                    case 4: return r -> { long h = 0; h += (long) (Math.sqrt(r.value + 0) * 100.0 + Math.log1p(r.key + 0) * 10.0 + Math.exp(-((r.id + 0) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 1) * 100.0 + Math.log1p(r.key + 1) * 10.0 + Math.exp(-((r.id + 1) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 2) * 100.0 + Math.log1p(r.key + 2) * 10.0 + Math.exp(-((r.id + 2) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 3) * 100.0 + Math.log1p(r.key + 3) * 10.0 + Math.exp(-((r.id + 3) % 7) * 0.1)); return h; };
+                    case 8: return r -> { long h = 0; h += (long) (Math.sqrt(r.value + 0) * 100.0 + Math.log1p(r.key + 0) * 10.0 + Math.exp(-((r.id + 0) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 1) * 100.0 + Math.log1p(r.key + 1) * 10.0 + Math.exp(-((r.id + 1) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 2) * 100.0 + Math.log1p(r.key + 2) * 10.0 + Math.exp(-((r.id + 2) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 3) * 100.0 + Math.log1p(r.key + 3) * 10.0 + Math.exp(-((r.id + 3) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 4) * 100.0 + Math.log1p(r.key + 4) * 10.0 + Math.exp(-((r.id + 4) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 5) * 100.0 + Math.log1p(r.key + 5) * 10.0 + Math.exp(-((r.id + 5) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 6) * 100.0 + Math.log1p(r.key + 6) * 10.0 + Math.exp(-((r.id + 6) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 7) * 100.0 + Math.log1p(r.key + 7) * 10.0 + Math.exp(-((r.id + 7) % 7) * 0.1)); return h; };
+                    case 16: return r -> { long h = 0; h += (long) (Math.sqrt(r.value + 0) * 100.0 + Math.log1p(r.key + 0) * 10.0 + Math.exp(-((r.id + 0) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 1) * 100.0 + Math.log1p(r.key + 1) * 10.0 + Math.exp(-((r.id + 1) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 2) * 100.0 + Math.log1p(r.key + 2) * 10.0 + Math.exp(-((r.id + 2) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 3) * 100.0 + Math.log1p(r.key + 3) * 10.0 + Math.exp(-((r.id + 3) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 4) * 100.0 + Math.log1p(r.key + 4) * 10.0 + Math.exp(-((r.id + 4) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 5) * 100.0 + Math.log1p(r.key + 5) * 10.0 + Math.exp(-((r.id + 5) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 6) * 100.0 + Math.log1p(r.key + 6) * 10.0 + Math.exp(-((r.id + 6) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 7) * 100.0 + Math.log1p(r.key + 7) * 10.0 + Math.exp(-((r.id + 7) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 8) * 100.0 + Math.log1p(r.key + 8) * 10.0 + Math.exp(-((r.id + 8) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 9) * 100.0 + Math.log1p(r.key + 9) * 10.0 + Math.exp(-((r.id + 9) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 10) * 100.0 + Math.log1p(r.key + 10) * 10.0 + Math.exp(-((r.id + 10) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 11) * 100.0 + Math.log1p(r.key + 11) * 10.0 + Math.exp(-((r.id + 11) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 12) * 100.0 + Math.log1p(r.key + 12) * 10.0 + Math.exp(-((r.id + 12) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 13) * 100.0 + Math.log1p(r.key + 13) * 10.0 + Math.exp(-((r.id + 13) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 14) * 100.0 + Math.log1p(r.key + 14) * 10.0 + Math.exp(-((r.id + 14) % 7) * 0.1)); h += (long) (Math.sqrt(r.value + 15) * 100.0 + Math.log1p(r.key + 15) * 10.0 + Math.exp(-((r.id + 15) % 7) * 0.1)); return h; };
+                    default: throw new IllegalArgumentException("math needs work 1, 2, 4, 8 or 16, not " + n);
+                }
+            case "decimal":
+                switch (n) {
+                    case 1: return r -> { long h = 0; h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 0) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); return h; };
+                    case 2: return r -> { long h = 0; h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 0) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 1) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); return h; };
+                    case 4: return r -> { long h = 0; h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 0) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 1) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 2) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 3) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); return h; };
+                    case 8: return r -> { long h = 0; h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 0) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 1) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 2) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 3) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 4) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 5) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 6) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 7) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); return h; };
+                    case 16: return r -> { long h = 0; h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 0) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 1) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 2) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 3) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 4) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 5) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 6) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 7) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 8) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 9) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 10) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 11) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 12) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 13) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 14) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); h += java.math.BigDecimal.valueOf(r.value).multiply(java.math.BigDecimal.valueOf(100 - (r.key + 15) % 11, 2)).setScale(2, java.math.RoundingMode.HALF_UP).unscaledValue().longValue(); return h; };
+                    default: throw new IllegalArgumentException("decimal needs work 1, 2, 4, 8 or 16, not " + n);
+                }
+            case "substr":
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        String t = r.text;
+                        h += t.indexOf('a', i % 3) + (t.contains("ab") ? 7 : 0) + (t.startsWith("e") ? 3 : 0)
+                                + t.substring(t.length() / 2).toLowerCase().length() + i;
+                    }
+                    return h;
+                };
+            case "concat":
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        StringBuilder sb = new StringBuilder();
+                        sb.append(r.id).append('|').append(r.key).append('|').append(r.value).append('|')
+                                .append(r.text).append('|').append(i);
+                        h += sb.toString().hashCode();
+                    }
+                    return h;
+                };
+            case "lookup":
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        String name = DIM.get((r.key + i) % DIM_SIZE);
+                        h += (name == null ? 0 : name.length()) + (DIM_LENGTHS.contains(r.text.length() + i) ? 1 : 0);
+                    }
+                    return h;
                 };
             default:
                 throw new IllegalArgumentException(udf);
         }
+    }
+
+    /** The operator's own function object (what Wayang's optimizer analyses), or null for other operators. */
+    static Object rawUdf(Operator op) {
+        if (op instanceof MapOperator) return ((MapOperator) op).getFunctionDescriptor().getJavaImplementation();
+        if (op instanceof FilterOperator) return ((FilterOperator) op).getPredicateDescriptor().getJavaImplementation();
+        if (op instanceof FlatMapOperator) return ((FlatMapOperator) op).getFunctionDescriptor().getJavaImplementation();
+        return null;
+    }
+
+    static final String[] UDF_CALL_KINDS = {"cheap", "scan", "parse", "regex", "date", "string_build", "collection", "io", "library"};
+
+    /**
+     * Static analysis of the operator's function from its bytecode, without running it (UdfStaticAnalysis, as in
+     * Wayang's optimizer): kind, instruction / loop / allocation / method counts and library calls by kind. Empty
+     * columns for operators without a per-row function.
+     */
+    static Map<String, Object> udfStatic(Cfg c, Path sink) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("udf_kind", null);
+        for (String k : new String[]{"udf_instructions", "udf_loops", "udf_allocations", "udf_methods", "udf_unresolved"}) m.put(k, null);
+        for (String k : UDF_CALL_KINDS) m.put("udf_calls_" + k, null);
+        m.put("udf_static_ns", null);
+        m.put("udf_hash", null);
+        if (c.binary() || c.op.equals("source") || !UDF_OPS.contains(c.op)) return m;
+        try {
+            Object fn = rawUdf(unaryOperator(c, sink));
+            if (fn == null) return m;
+            org.apache.wayang.core.optimizer.costs.learned.UdfStaticAnalysis.Result res =
+                    org.apache.wayang.core.optimizer.costs.learned.UdfStaticAnalysis.analyze(fn);
+            m.put("udf_kind", res.kind.name().toLowerCase());
+            m.put("udf_instructions", res.instructions);
+            m.put("udf_loops", res.loops);
+            m.put("udf_allocations", res.allocations);
+            m.put("udf_methods", res.methods);
+            m.put("udf_unresolved", res.unresolved.size());
+            for (String k : UDF_CALL_KINDS) m.put("udf_calls_" + k, 0);
+            Map<?, Integer> calls = res.calls;
+            for (Map.Entry<?, Integer> e : calls.entrySet()) m.put("udf_calls_" + ((Enum<?>) e.getKey()).name().toLowerCase(), e.getValue());
+            m.put("udf_static_ns", Math.round(res.staticNsPerRow() * 100) / 100.0);
+            m.put("udf_hash", res.hash);
+            System.err.printf("[wayangprof] %s  UDF static: %s, %s%n", c.configId(), m.get("udf_kind"), res.summary());
+        } catch (Throwable t) {
+            m.put("udf_kind", "error");
+            System.err.printf("[wayangprof] %s  UDF static analysis failed: %s%n", c.configId(), t);
+        }
+        return m;
     }
 
     /** The per-row function of a map/filter/flatmap operator, as Wayang's Java operator calls it (null for others). */
@@ -965,7 +1142,8 @@ public final class JavaOperatorProfiler {
 
     static Operator unaryOperator(Cfg c, Path sinkFile) {
         if (!c.udf.equals("plain")) {
-            final RowWork w = rowWork(c.udf, c.work);
+            // typed as the JDK interface so the static analysis follows the call into the family's code
+            final java.util.function.ToLongFunction<Row> w = rowWork(c.udf, c.work);
             switch (c.op) {
                 case "map":
                     return new MapOperator<Row, Row>(r -> {
@@ -1034,6 +1212,8 @@ public final class JavaOperatorProfiler {
     }
 
     static volatile long BURN_SINK;
+    /** Loop iterations per unit of work of the burn UDF family. */
+    static final long BURN_UNIT = 256;
 
     /** Pure CPU work: n rounds of xorshift, no allocation, no memory traffic. */
     /**
@@ -1080,7 +1260,7 @@ public final class JavaOperatorProfiler {
      * exactly as Wayang's optimizer measures it (UdfCostProbe); empty for operators without a per-row function.
      */
     static Object udfNsPerRow(Cfg c, Inputs in, Path sinkFile) throws IOException {
-        if (c.binary()) return null;
+        if (c.binary() || c.op.equals("source")) return null;
         java.util.function.Function<Object, Object> udf = udfOf(unaryOperator(c, sinkFile));
         if (udf == null) return null;
         List<Row> sample = new ArrayList<>();
@@ -1120,6 +1300,7 @@ public final class JavaOperatorProfiler {
 
     /** What the baseline of this operator is, written to the CSV. */
     static String baselineKind(Cfg c) {
+        if (c.op.equals("source")) return "source(1 row)>tap>sink";
         if (!c.binary()) return "source>parse>sink";
         if (c.op.equals("union")) return "2 jobs: left>parse>sink, right>parse>sink";
         return "left>parse,right>parse>UnionAll>sink";
@@ -1131,6 +1312,28 @@ public final class JavaOperatorProfiler {
      * UnionAll (the cheapest binary operator, used for join and cartesian) or run as two jobs (for union).
      */
     static List<WayangPlan> buildPlans(Cfg c, Inputs in, boolean baseline, Path sinkFile) {
+        if (c.op.equals("source")) {
+            // The source operator itself: source (N rows) -> tap -> sink, baseline the same with a 1-row input.
+            // The difference is the source's cost of N-1 rows plus the tap's and the counting sink's (a few ns per row).
+            Operator src, tap;
+            if (c.source.equals("text")) {
+                src = new TextFileSource(baseline ? in.tinyUrl : in.leftUrl);
+                tap = new MapOperator<String, String>(line -> {
+                    if (!Tap.fired) Tap.fire();
+                    return line;
+                }, String.class, String.class);
+            } else {
+                src = new CollectionSource<>(baseline ? in.tinyRows : in.leftRows, Row.class);
+                tap = new MapOperator<Row, Row>(r -> {
+                    if (!Tap.fired) Tap.fire();
+                    return r;
+                }, Row.class, Row.class);
+            }
+            src.connectTo(0, tap, 0);
+            Operator sink = countingSink(tap.getOutput(0).getType());
+            tap.connectTo(0, sink, 0);
+            return List.of(new WayangPlan(sink));
+        }
         if (!c.binary()) {
             Operator left = sourceBranch(c, in, true);
             if (baseline) {
@@ -1555,6 +1758,10 @@ public final class JavaOperatorProfiler {
                 in.rightBytes = in.rightRows.stream().mapToLong(x -> x.toString().length() + 1).sum();
             }
         }
+        if (c.op.equals("source")) {
+            if (c.source.equals("text")) in.tinyUrl = gen.ensureFile(c.dataDir, 1, c.keys, c.words, 42).toUri().toString();
+            else in.tinyRows = gen.inMemory(1, c.keys, c.words, 42);
+        }
 
         Configuration conf = new Configuration();
         WayangContext ctx = new WayangContext(conf).withPlugin(Java.basicPlugin());
@@ -1592,6 +1799,7 @@ public final class JavaOperatorProfiler {
         String added = joinCounts(minus(opOps, baseOps));
         String removed = joinCounts(minus(baseOps, opOps));
         String measured = "+" + added + (removed.isEmpty() ? "" : " -" + removed);
+        if (c.op.equals("source")) measured = "+" + names(c)[1] + " x" + (c.rows - 1) + " rows";
 
         // Fixed facts about this JVM and machine.
         Map<String, Object> env = new LinkedHashMap<>();
@@ -1615,6 +1823,7 @@ public final class JavaOperatorProfiler {
         if (c.op.equals("burn") || c.op.equals("sleep") || !c.udf.equals("plain")) env.put("work", c.work);
         env.put("udf", c.udf);
         env.put("udf_ns_per_row", udfNsPerRow(c, in, sinkFile));
+        env.putAll(udfStatic(c, sinkFile));
 
         System.err.printf("[wayangprof] %s  warmup=%d reps=%d  os_probe=%s  measured=%s%n",
                 c.configId(), c.warmup, c.reps, os.kind(), measured);
@@ -1639,21 +1848,43 @@ public final class JavaOperatorProfiler {
                 }
             }
         }
+        // Until the JIT is quiet: in the server data of Nov 2026, 52% of the measured Java runs (>= 20 ms) still
+        // spent > 10% of their measured wall time compiling. More (unrecorded) measured pairs while either plan's
+        // JIT time inside the measured window (jit_compile_exec_ms, as validate_data.py checks it) is above
+        // jitQuietPct % of its wall_exec_ns (at most maxJitWarmup pairs / jitWarmupSec seconds).
+        int jitRounds = 0;
+        double jitPct = Double.NaN;
+        long jitStart = System.nanoTime();
+        while (jitRounds < c.maxJitWarmup && System.nanoTime() - jitStart < c.jitWarmupSec * 1_000_000_000L) {
+            jitPct = Math.max(jitExecPct(measure(ctx, c, in, true, os, sinkFile)),
+                    jitExecPct(measure(ctx, c, in, false, os, sinkFile)));
+            jitRounds++;
+            if (jitPct < c.jitQuietPct) break;
+        }
         Files.deleteIfExists(sinkFile);
-        env.put("warmup_runs", c.warmup + extra);
+        env.put("warmup_runs", c.warmup + extra + jitRounds);
+        env.put("warmup_jit_rounds", jitRounds);
+        env.put("warmup_jit_pct_last", Double.isNaN(jitPct) ? null : Math.round(jitPct * 10) / 10.0);
+        env.put("warmup_jit_quiet", jitPct < c.jitQuietPct ? 1 : 0);
 
         // Held memory of each plan, from one extra untimed run each (see MemProbe).
         long memBase = memProbe(ctx, c, in, true, sinkFile);
         long memOp = memProbe(ctx, c, in, false, sinkFile);
 
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (int pair = 0; pair < c.reps; pair++) {
+        List<Long> pairDeltas = new ArrayList<>();
+        long pairsStart = System.nanoTime();
+        for (int pair = 0; pair < c.reps || morePairs(pairDeltas, pair, c, pairsStart); pair++) {
             // Swap the order every other pair so slow drift (heat, background load) hits both plans equally.
             boolean baselineFirst = pair % 2 == 0;
+            long[] pairWall = {-1, -1};
             for (int k = 0; k < 2; k++) {
                 boolean baseline = (k == 0) == baselineFirst;
                 Map<String, Object> m = measure(ctx, c, in, baseline, os, sinkFile);
-                String[] names = NAMES.get(c.op);
+                Object wallExec = m.get("wall_exec_ns");
+                pairWall[baseline ? 0 : 1] = wallExec instanceof Number ? ((Number) wallExec).longValue() : -1;
+                if (k == 1 && pairWall[0] >= 0 && pairWall[1] >= 0) pairDeltas.add(pairWall[1] - pairWall[0]);
+                String[] names = names(c);
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("timestamp", Instant.now().toString());
                 row.put("run_id", runId);
@@ -1694,5 +1925,25 @@ public final class JavaOperatorProfiler {
         }
         appendCsv(c.out, rows);
         System.exit(0); // Wayang can leave non-daemon threads behind
+    }
+
+    /**
+     * Adaptive pairs: after c.reps pairs, measure more while the operator's median wall-time difference is
+     * within 3 standard errors of zero (a cheap operator next to a costlier baseline), up to c.maxReps pairs
+     * and c.maxRepSec seconds of measuring. Costly operators stop at c.reps as before.
+     */
+    static boolean morePairs(List<Long> d, int pair, Cfg c, long startNs) {
+        if (pair >= c.maxReps || d.size() < 3) return false;
+        if ((System.nanoTime() - startNs) / 1e9 > c.maxRepSec) return false;
+        double[] s = d.stream().mapToDouble(Long::doubleValue).sorted().toArray();
+        double med = quantSorted(s, 0.5), iqr = quantSorted(s, 0.75) - quantSorted(s, 0.25);
+        double se = 1.2533 * (iqr / 1.349) / Math.sqrt(s.length);   // standard error of the median
+        return Math.abs(med) < 3 * se;
+    }
+
+    static double quantSorted(double[] s, double p) {
+        double pos = (s.length - 1) * p;
+        int lo = (int) Math.floor(pos), hi = (int) Math.ceil(pos);
+        return s[lo] + (s[hi] - s[lo]) * (pos - lo);
     }
 }

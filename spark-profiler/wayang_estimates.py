@@ -44,7 +44,10 @@ def configs(raw_path):
         sp = r.get("shuffle_partitions")
         if sp:  # Spark: Wayang uses 2 x cores shuffle partitions
             cores = str(int(float(sp)) // 2)
-        print("|".join([r["operator"], r["source"], r["rows"], right, r["keys"], sel, r["words"],
+        op = r["operator"]
+        if r.get("udf") and r["udf"] != "plain":  # UDF family: op spec op:udf:work, as in config_id
+            op = f'{op}:{r["udf"]}:{int(float(r.get("work") or 1))}'
+        print("|".join([op, r["source"], r["rows"], right, r["keys"], sel, r["words"],
                         r["resource"], cores]))
 
 

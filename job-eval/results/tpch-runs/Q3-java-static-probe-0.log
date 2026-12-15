@@ -1,0 +1,66 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@3b809711]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@3b0f7d9d]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@3b809711]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  TwoLayerTimeModel - Two-layer java model: max relative error vs Python on 64 reference rows: 1.4343713509098566E-6; machine factor 1.0
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/udf-local/model.json (wayang-two-layer/1)
+INFO  UdfSampler - UDF cost of JavaMap[Parse orders]: 379.0 ns/row via probe | kind - | - | probe 379.0 ns/row on 1000 rows | analysis 0.0 ms, probe 132.8 ms
+INFO  UdfSampler - UDF cost of JavaMap[Parse customers]: 159.7 ns/row via probe | kind - | - | probe 159.7 ns/row on 1000 rows | analysis 0.0 ms, probe 102.2 ms
+INFO  UdfSampler - UDF cost of JavaMap[Parse line items]: 1037.2 ns/row via probe | kind - | - | probe 1037.2 ns/row on 1000 rows | analysis 0.0 ms, probe 100.8 ms
+INFO  UdfSampler - UDF cost of JavaFilter[Filter orders]: 3.5 ns/row via probe | kind - | - | probe 3.5 ns/row on 1000 rows | analysis 0.0 ms, probe 101.5 ms
+INFO  UdfSampler - UDF cost of JavaFilter[Filter customers]: 5.6 ns/row via probe | kind - | - | probe 5.6 ns/row on 1000 rows | analysis 0.0 ms, probe 101.0 ms
+INFO  UdfSampler - UDF cost of JavaFilter[Filter line items]: 4.5 ns/row via probe | kind - | - | probe 4.5 ns/row on 1000 rows | analysis 0.0 ms, probe 101.7 ms
+INFO  UdfSampler - UDF cost of JavaMap[Project orders]: 20.9 ns/row via probe | kind - | - | probe 20.9 ns/row on 489 rows | analysis 0.0 ms, probe 101.4 ms
+INFO  UdfSampler - UDF cost of JavaMap[Project customers]: 6.8 ns/row via probe | kind - | - | probe 6.8 ns/row on 220 rows | analysis 0.0 ms, probe 101.0 ms
+INFO  UdfSampler - UDF cost of JavaMap[Project line items]: 9.1 ns/row via probe | kind - | - | probe 9.1 ns/row on 535 rows | analysis 0.0 ms, probe 102.9 ms
+INFO  UdfSampler - UDF cost of JavaMap[Project customer-order join product]: NaN ns/row via probe | kind - | - | probe NaN ns/row on 0 rows | analysis 0.0 ms, probe 0.1 ms
+INFO  UdfSampler - UDF cost of JavaMap[Project CO-line-item join product]: NaN ns/row via probe | kind - | - | probe NaN ns/row on 0 rows | analysis 0.0 ms, probe 0.0 ms
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:12.788 .. 0:00:12.966, p=0.23%), costs=(12,788.00..12,966.00 ~ 0.2%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse orders]: (0:00:00.649 .. 0:00:00.649, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project orders]: (0:00:00.020 .. 0:00:00.020, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read orders]: (0:00:00.311 .. 0:00:00.343, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join customers with orders]: (0:00:00.078 .. 0:00:00.078, p=3.44%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read line items]: (0:00:01.243 .. 0:00:01.373, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customer-order join product]: (0:00:00.007 .. 0:00:00.007, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate revenue]: (0:00:00.044 .. 0:00:00.044, p=0.23%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse line items]: (0:00:07.593 .. 0:00:07.593, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.003 .. 0:00:00.015, p=9.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Read customers]: (0:00:00.033 .. 0:00:00.037, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project customers]: (0:00:00.001 .. 0:00:00.001, p=17.69%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter line items]: (0:00:00.016 .. 0:00:00.016, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaJoin[Join CO with line items]: (0:00:02.698 .. 0:00:02.698, p=0.78%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project line items]: (0:00:00.032 .. 0:00:00.032, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter orders]: (0:00:00.004 .. 0:00:00.004, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse customers]: (0:00:00.030 .. 0:00:00.030, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project CO-line-item join product]: (0:00:00.025 .. 0:00:00.025, p=0.91%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter customers]: (0:00:00.001 .. 0:00:00.001, p=17.87%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:01.425
+  * Prepare                               - 0:00:00.082
+    * Prune&Isolate                       - 0:00:00.004
+    * Transformations                     - 0:00:00.078
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:01.305
+    * Create OptimizationContext          - 0:00:00.004
+    * Create CardinalityEstimationManager - 0:00:00.000
+    * Push Estimation                     - 0:00:01.301
+      * Estimate source cardinalities     - 0:00:00.986
+  * Create Initial Execution Plan         - 0:00:00.034
+    * Enumerate                           - 0:00:00.013
+      * Concatenation                     - 0:00:00.008
+        * Channel Conversion              - 0:00:00.003
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.010
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.000
+  * Release Resources                     - 0:00:00.000

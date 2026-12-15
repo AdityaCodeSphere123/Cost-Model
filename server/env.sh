@@ -1,15 +1,24 @@
-# Sourced by prepare.sh, test.sh and collect.sh: finds Java 17, Wayang, the Spark jars and PostgreSQL, and exports
-# JAVA_HOME, WAYANG_HOME, SPARK_JARS, PGBIN, PYTHON for every runner. Nothing here downloads anything.
+# Sourced by prepare.sh, test.sh, collect.sh and run-k8s.sh: finds Java 17, Wayang and the Spark jars, and exports
+# JAVA_HOME, WAYANG_HOME, SPARK_JARS, PYTHON for every runner. Nothing here downloads anything.
 #
 # Search order (first found wins):
 #   Java 17     bundle jdk/linux-<arch>  >  Cost-Model/.deps/jdk (prepare.sh)  >  $JAVA_HOME  >  /usr/lib/jvm/java-17*  >  java on PATH
-#   Wayang      $WAYANG_HOME  >  bundle wayang/  >  ../wayang/wayang-assembly/target/*-dist/wayang-*  >  .deps/wayang-home
+#   Wayang      $WAYANG_HOME  >  bundle wayang/  >  ${WAYANG_SRC:-../wayang}/wayang-assembly/target/*-dist/wayang-*  >  .deps/wayang-home
 #   Spark jars  $SPARK_JARS  >  bundle spark-jars/  >  .deps/spark/jars (prepare.sh)  >  $SPARK_HOME/jars  >  /opt/spark/jars
-#   PostgreSQL  $PGBIN  >  .deps/postgres/bin (prepare.sh, portable)  >  pg_ctl on PATH  >  /usr/lib/postgresql/*/bin ...
+#   Kubernetes  kubectl ($KUBECTL) and the executor image (k8s/image.txt, k8s/build-image.sh): only for the k8s phase
 CM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE_DIR="$(cd "$CM_DIR/.." && pwd)"
 DEPS="$CM_DIR/.deps"
 export PYTHON="${PYTHON:-python3}"
+# The Wayang source (for building Wayang and the UDF probe sources): $WAYANG_SRC, else next to Cost-Model, else in
+# the home folder (a Cost-Model cloned anywhere still finds ~/wayang).
+if [[ -z "${WAYANG_SRC:-}" ]]; then
+  for d in "$CM_DIR/../wayang" "$HOME/wayang" "$HOME/incubator-wayang"; do
+    [[ -x "$d/mvnw" && -d "$d/wayang-assembly" ]] && { WAYANG_SRC="$(cd "$d" && pwd)"; export WAYANG_SRC; break; }
+  done
+fi
+# k3s' kubectl prefers the root-only /etc/rancher/k3s/k3s.yaml unless KUBECONFIG is set: use the user's copy.
+[[ -z "${KUBECONFIG:-}" && -r "$HOME/.kube/config" ]] && export KUBECONFIG="$HOME/.kube/config"
 case "$(uname -m)" in x86_64|amd64) ENV_ARCH=x64 ;; aarch64|arm64) ENV_ARCH=aarch64 ;; *) ENV_ARCH=other ;; esac
 
 java_major() { "$1" -version 2>&1 | head -1 | sed -E 's/.*version "([0-9]+).*/\1/'; }
@@ -28,7 +37,7 @@ fi
 unset _jh
 
 _wh=""
-for d in "${WAYANG_HOME:-}" "$BUNDLE_DIR/wayang" $(ls -d "$CM_DIR"/../wayang/wayang-assembly/target/*-dist/wayang-* 2>/dev/null) "$DEPS/wayang-home"; do
+for d in "${WAYANG_HOME:-}" "$BUNDLE_DIR/wayang" $(ls -d "${WAYANG_SRC:-$CM_DIR/../wayang}"/wayang-assembly/target/*-dist/wayang-* 2>/dev/null) "$DEPS/wayang-home"; do
   [[ -n "$d" && -d "$d/jars" ]] && ls "$d"/jars/wayang-core-*.jar >/dev/null 2>&1 && { _wh="$(cd "$d" && pwd)"; break; }
 done
 [[ -n "$_wh" ]] && export WAYANG_HOME="$_wh"
@@ -41,14 +50,6 @@ if [[ -z "${SPARK_JARS:-}" ]]; then
   done
 fi
 
-if [[ -z "${PGBIN:-}" || ! -x "${PGBIN:-}/pg_ctl" ]]; then
-  PGBIN=""
-  for d in "$DEPS/postgres/bin" "$(dirname "$(command -v pg_ctl 2>/dev/null || echo /nonexistent/x)")" \
-           $(ls -d /usr/lib/postgresql/*/bin /usr/pgsql-*/bin /opt/homebrew/opt/postgresql@*/bin 2>/dev/null | sort -V -r); do
-    [[ -x "$d/pg_ctl" && -x "$d/initdb" ]] && { PGBIN="$d"; break; }
-  done
-fi
-export PGBIN
 
 env_report() {  # one line per component, "MISSING" where something is not found
   local j="${JAVA_HOME:+$JAVA_HOME/bin/}java"
@@ -61,11 +62,17 @@ env_report() {  # one line per component, "MISSING" where something is not found
   else
     echo "  spark jars : MISSING"
   fi
-  echo "  postgres   : ${PGBIN:-MISSING}$( [[ -n "${PGBIN:-}" ]] && echo " ($("$PGBIN/postgres" --version 2>&1 | head -1))")"
+  local kc="${KUBECTL:-kubectl}" img
+  img=$(cat "$CM_DIR/server/k8s/image.txt" 2>/dev/null)
+  if $kc get nodes >/dev/null 2>&1; then
+    echo "  kubernetes : $($kc get nodes -o jsonpath='{.items[0].status.nodeInfo.kubeletVersion}' 2>/dev/null), image ${img:-MISSING (k8s/build-image.sh)}"
+  else
+    echo "  kubernetes : not reachable with $kc (only needed for the k8s phase)"
+  fi
   echo "  python     : $(command -v "$PYTHON" || echo MISSING) ($("$PYTHON" --version 2>&1))"
   echo "  taskset    : $(command -v taskset || echo "not found (lanes are not pinned to their CPUs)")"
 }
 env_ok() {
-  [[ -n "${JAVA_HOME:-}" && -n "${WAYANG_HOME:-}" && -n "${PGBIN:-}" ]] && command -v "$PYTHON" >/dev/null \
+  [[ -n "${JAVA_HOME:-}" && -n "${WAYANG_HOME:-}" ]] && command -v "$PYTHON" >/dev/null \
     && { [[ -n "${SPARK_JARS:-}" ]] || [[ -s "$CM_DIR/spark-profiler/build/spark-classpath.txt" ]]; }
 }

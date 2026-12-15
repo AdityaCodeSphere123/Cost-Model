@@ -27,7 +27,13 @@ CATEGORIES = ["operator", "impl", "platform", "gc", "source"]
 CFG_COLS = ["log_cores", "log_heap_gb", "log_shuffle_partitions", "log_in_partitions"]
 # No feature here may be computed from a row count (e.g. keys / rows): that would let the network see the
 # row counts and break the guarantee that more rows never give a lower prediction.
-CTX_COLS = ["log_words", "log_bytes_per_row", "sel", "binary"]
+# The operator's own function (map / filter / flatmap; all 0 for other operators): its measured cost per row
+# (UdfCostProbe on a 1,000-row sample) and the static analysis of its bytecode (UdfStaticAnalysis): kind, size,
+# loops, allocations and library calls by kind. Both are available in Wayang's optimizer at prediction time.
+UDF_CALL_KINDS = ["cheap", "scan", "parse", "regex", "date", "string_build", "collection", "io", "library"]
+UDF_COLS = (["log_udf_ns", "udf_trivial", "udf_fixed", "udf_data_dependent", "log_udf_instr", "log_udf_loops",
+             "log_udf_alloc"] + [f"log_udf_calls_{k}" for k in UDF_CALL_KINDS])
+CTX_COLS = ["log_words", "log_bytes_per_row", "sel", "binary"] + UDF_COLS
 N_BASIS = 6                                       # 1, n_left, n_right, n_out, n_in*log(n_in), n_keys  (see basis())
 
 
@@ -265,8 +271,19 @@ def numeric_features(r):
         math.log2(max(1.0, num(r.get("in_bytes"), rows) / rows)),
         sel if r.get("operator") == "filter" and math.isfinite(sel) else 1.0,
         binary,
-    ]
+    ] + udf_features(r)
     return cfg, ctx
+
+
+def udf_features(r):
+    """UDF_COLS for one row; zeros where the row has no function (or the data predates the columns)."""
+    if r.get("operator") not in ("map", "filter", "flatmap"):
+        return [0.0] * len(UDF_COLS)
+    lg = lambda c: math.log2(1.0 + max(0.0, num(r.get(c), 0.0)))
+    kind = (r.get("udf_kind") or "").strip()
+    return ([lg("udf_ns_per_row"), float(kind == "trivial"), float(kind == "fixed"), float(kind == "data_dependent"),
+             lg("udf_instructions"), lg("udf_loops"), lg("udf_allocations")]
+            + [lg(f"udf_calls_{k}") for k in UDF_CALL_KINDS])
 
 
 def wayang_basis(r):

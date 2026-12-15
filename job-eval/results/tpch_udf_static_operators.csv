@@ -1,0 +1,126 @@
+query,config,operator,estimate_lo_ms,estimate_hi_ms
+Q1,wayang-tuned,JavaLocalCallbackSink[collect()],2,6
+Q1,wayang-tuned,JavaTextFileSource[Load lineitem],1237,1367
+Q1,wayang-tuned,JavaMap[Finalize aggregation],5,331
+Q1,wayang-tuned,JavaMap[Parse lineitem],372,3300
+Q1,wayang-tuned,JavaMap[Project attributes],40,3300
+Q1,wayang-tuned,JavaFilter[Filter by shipdate],198,3252
+Q1,wayang-tuned,JavaReduceBy[Aggregate],135,3059
+Q1,probe,JavaLocalCallbackSink[collect()],2,6
+Q1,probe,JavaTextFileSource[Load lineitem],1237,1367
+Q1,probe,JavaMap[Finalize aggregation],2,2
+Q1,probe,JavaMap[Parse lineitem],7909,7909
+Q1,probe,JavaMap[Project attributes],31,31
+Q1,probe,JavaFilter[Filter by shipdate],11,11
+Q1,probe,JavaReduceBy[Aggregate],18,18
+Q1,static-cold,JavaLocalCallbackSink[collect()],2,6
+Q1,static-cold,JavaTextFileSource[Load lineitem],1237,1367
+Q1,static-cold,JavaMap[Finalize aggregation],3,3
+Q1,static-cold,JavaMap[Parse lineitem],7819,7819
+Q1,static-cold,JavaMap[Project attributes],29,29
+Q1,static-cold,JavaFilter[Filter by shipdate],10,10
+Q1,static-cold,JavaReduceBy[Aggregate],18,18
+Q1,static-warm,JavaLocalCallbackSink[collect()],2,6
+Q1,static-warm,JavaTextFileSource[Load lineitem],1237,1367
+Q1,static-warm,JavaMap[Finalize aggregation],3,3
+Q1,static-warm,JavaMap[Parse lineitem],7819,7819
+Q1,static-warm,JavaMap[Project attributes],29,29
+Q1,static-warm,JavaFilter[Filter by shipdate],10,10
+Q1,static-warm,JavaReduceBy[Aggregate],18,18
+Q1,compare,JavaLocalCallbackSink[collect()],2,6
+Q1,compare,JavaTextFileSource[Load lineitem],1237,1367
+Q1,compare,JavaMap[Finalize aggregation],3,3
+Q1,compare,JavaMap[Parse lineitem],7865,7865
+Q1,compare,JavaMap[Project attributes],29,29
+Q1,compare,JavaFilter[Filter by shipdate],10,10
+Q1,compare,JavaReduceBy[Aggregate],18,18
+Q3,wayang-tuned,JavaMap[Parse orders],95,826
+Q3,wayang-tuned,JavaMap[Project orders],12,826
+Q3,wayang-tuned,JavaTextFileSource[Read orders],311,343
+Q3,wayang-tuned,JavaJoin[Join customers with orders],139,1309
+Q3,wayang-tuned,JavaTextFileSource[Read line items],1243,1373
+Q3,wayang-tuned,JavaMap[Project customer-order join product],30,2474
+Q3,wayang-tuned,JavaReduceBy[Aggregate revenue],404,9219
+Q3,wayang-tuned,JavaMap[Parse line items],374,3315
+Q3,wayang-tuned,JavaLocalCallbackSink[collect()],3,15
+Q3,wayang-tuned,JavaTextFileSource[Read customers],33,37
+Q3,wayang-tuned,JavaMap[Project customers],4,22
+Q3,wayang-tuned,JavaFilter[Filter line items],199,3267
+Q3,wayang-tuned,JavaJoin[Join CO with line items],689,7583
+Q3,wayang-tuned,JavaMap[Project line items],40,3315
+Q3,wayang-tuned,JavaFilter[Filter orders],51,814
+Q3,wayang-tuned,JavaMap[Parse customers],12,84
+Q3,wayang-tuned,JavaMap[Project CO-line-item join product],114,9943
+Q3,wayang-tuned,JavaFilter[Filter customers],7,53
+Q3,probe,JavaMap[Parse orders],649,649
+Q3,probe,JavaMap[Project orders],20,20
+Q3,probe,JavaTextFileSource[Read orders],311,343
+Q3,probe,JavaJoin[Join customers with orders],78,78
+Q3,probe,JavaTextFileSource[Read line items],1243,1373
+Q3,probe,JavaMap[Project customer-order join product],7,7
+Q3,probe,JavaReduceBy[Aggregate revenue],44,44
+Q3,probe,JavaMap[Parse line items],7593,7593
+Q3,probe,JavaLocalCallbackSink[collect()],3,15
+Q3,probe,JavaTextFileSource[Read customers],33,37
+Q3,probe,JavaMap[Project customers],1,1
+Q3,probe,JavaFilter[Filter line items],16,16
+Q3,probe,JavaJoin[Join CO with line items],2698,2698
+Q3,probe,JavaMap[Project line items],32,32
+Q3,probe,JavaFilter[Filter orders],4,4
+Q3,probe,JavaMap[Parse customers],30,30
+Q3,probe,JavaMap[Project CO-line-item join product],25,25
+Q3,probe,JavaFilter[Filter customers],1,1
+Q3,static-cold,JavaMap[Parse orders],778,778
+Q3,static-cold,JavaMap[Project orders],16,16
+Q3,static-cold,JavaTextFileSource[Read orders],311,343
+Q3,static-cold,JavaJoin[Join customers with orders],78,78
+Q3,static-cold,JavaTextFileSource[Read line items],1243,1373
+Q3,static-cold,JavaMap[Project customer-order join product],13,13
+Q3,static-cold,JavaReduceBy[Aggregate revenue],44,44
+Q3,static-cold,JavaMap[Parse line items],7112,7112
+Q3,static-cold,JavaLocalCallbackSink[collect()],3,15
+Q3,static-cold,JavaTextFileSource[Read customers],33,37
+Q3,static-cold,JavaMap[Project customers],1,1
+Q3,static-cold,JavaFilter[Filter line items],19,19
+Q3,static-cold,JavaJoin[Join CO with line items],2698,2698
+Q3,static-cold,JavaMap[Project line items],24,24
+Q3,static-cold,JavaFilter[Filter orders],5,5
+Q3,static-cold,JavaMap[Parse customers],30,30
+Q3,static-cold,JavaMap[Project CO-line-item join product],72,72
+Q3,static-cold,JavaFilter[Filter customers],1,1
+Q3,static-warm,JavaMap[Parse orders],778,778
+Q3,static-warm,JavaMap[Project orders],16,16
+Q3,static-warm,JavaTextFileSource[Read orders],311,343
+Q3,static-warm,JavaJoin[Join customers with orders],78,78
+Q3,static-warm,JavaTextFileSource[Read line items],1243,1373
+Q3,static-warm,JavaMap[Project customer-order join product],13,13
+Q3,static-warm,JavaReduceBy[Aggregate revenue],44,44
+Q3,static-warm,JavaMap[Parse line items],7112,7112
+Q3,static-warm,JavaLocalCallbackSink[collect()],3,15
+Q3,static-warm,JavaTextFileSource[Read customers],33,37
+Q3,static-warm,JavaMap[Project customers],1,1
+Q3,static-warm,JavaFilter[Filter line items],19,19
+Q3,static-warm,JavaJoin[Join CO with line items],2698,2698
+Q3,static-warm,JavaMap[Project line items],24,24
+Q3,static-warm,JavaFilter[Filter orders],5,5
+Q3,static-warm,JavaMap[Parse customers],30,30
+Q3,static-warm,JavaMap[Project CO-line-item join product],72,72
+Q3,static-warm,JavaFilter[Filter customers],1,1
+Q3,compare,JavaMap[Parse orders],665,665
+Q3,compare,JavaMap[Project orders],16,16
+Q3,compare,JavaTextFileSource[Read orders],311,343
+Q3,compare,JavaJoin[Join customers with orders],78,78
+Q3,compare,JavaTextFileSource[Read line items],1243,1373
+Q3,compare,JavaMap[Project customer-order join product],13,13
+Q3,compare,JavaReduceBy[Aggregate revenue],44,44
+Q3,compare,JavaMap[Parse line items],7652,7652
+Q3,compare,JavaLocalCallbackSink[collect()],3,15
+Q3,compare,JavaTextFileSource[Read customers],33,37
+Q3,compare,JavaMap[Project customers],1,1
+Q3,compare,JavaFilter[Filter line items],19,19
+Q3,compare,JavaJoin[Join CO with line items],2698,2698
+Q3,compare,JavaMap[Project line items],24,24
+Q3,compare,JavaFilter[Filter orders],5,5
+Q3,compare,JavaMap[Parse customers],30,30
+Q3,compare,JavaMap[Project CO-line-item join product],72,72
+Q3,compare,JavaFilter[Filter customers],1,1

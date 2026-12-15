@@ -105,6 +105,23 @@ that query (Q1: 2.8\,s, Q3: 5.0\,s Spark only). $^{*}$Noisy: 6.1--8.0\,s across 
         (7.3--7.4\,s). No configuration found the fastest plan (Spark only, 5.0\,s).
 \end{itemize}
 
+\noindent\textbf{Where tuned Wayang's Q1 ``Spark+Java'' plan runs each operator}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Operator & Platform \\
+\midrule
+Load, Parse, Filter, Project, Aggregate, Finalize & Spark \\
+Collect result (4 rows) & Spark $\rightarrow$ Java \\
+Return to program & Java \\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{-0.3cm}
+\noindent All the work runs on Spark; Java only receives the 4 result rows. It is effectively the Spark-only plan
+(2.8\,s vs 3.0\,s measured, within run-to-run noise).
+
 \section*{3. Why the learned models miss on Java}
 \begin{table}[H]
 \centering\small

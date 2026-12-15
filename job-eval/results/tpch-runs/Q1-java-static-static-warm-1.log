@@ -1,0 +1,48 @@
+INFO  Job - Preparing plan...
+SLF4J: Class path contains multiple SLF4J providers.
+SLF4J: Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@492fc69e]
+SLF4J: Found provider [org.slf4j.simple.SimpleServiceProvider@117632cf]
+SLF4J: See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual provider is of type [org.apache.logging.slf4j.SLF4JServiceProvider@492fc69e]
+INFO  Job - Estimating cardinalities and execution load...
+INFO  TwoLayerTimeModel - Two-layer java model: max relative error vs Python on 64 reference rows: 1.4343713509098566E-6; machine factor 1.0
+INFO  OperatorTimeModel - Loaded learned cost model /Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/Cost-Model/model/runs/udf-local/model.json (wayang-two-layer/1)
+INFO  UdfSampler - UDF cost of JavaMap[Parse lineitem]: 1075.4 ns/row via cache | kind DATA_DEPENDENT | 451 instr, 6 loops, 5 alloc, 5 methods, calls{cheap=21 scan=33 parse=11 date=3 string_build=1 library=1} | probe NaN ns/row on 0 rows | analysis 9.8 ms, probe 5.1 ms
+INFO  UdfSampler - UDF cost of JavaFilter[Filter by shipdate]: 2.3 ns/row via static | kind TRIVIAL | 8 instr, 0 loops, 0 alloc, 1 methods, calls{} | probe NaN ns/row on 0 rows | analysis 0.8 ms, probe 0.0 ms
+INFO  UdfSampler - UDF cost of JavaMap[Project attributes]: 7.9 ns/row via static | kind TRIVIAL | 71 instr, 0 loops, 1 alloc, 2 methods, calls{cheap=1} | probe NaN ns/row on 0 rows | analysis 0.9 ms, probe 0.0 ms
+INFO  UdfSampler - UDF cost of JavaMap[Finalize aggregation]: 3.2 ns/row via static | kind TRIVIAL | 26 instr, 0 loops, 0 alloc, 1 methods, calls{} | probe NaN ns/row on 0 rows | analysis 0.7 ms, probe 0.0 ms
+INFO  Job - Enumerating execution plans...
+INFO  Job - Picked PlanImplementation[[Platform[Java Streams]], (0:00:09.137 .. 0:00:09.271, p=3.66%), costs=(9,137.00..9,271.00 ~ 3.7%)] as best plan.
+INFO  Job - Compiling execution plan...
+DEBUG PlanImplementation - >>> Regular operators
+DEBUG PlanImplementation - Estimated execution time of JavaLocalCallbackSink[collect()]: (0:00:00.002 .. 0:00:00.006, p=38.48%)
+DEBUG PlanImplementation - Estimated execution time of JavaTextFileSource[Load lineitem]: (0:00:01.237 .. 0:00:01.367, p=85.50%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Finalize aggregation]: (0:00:00.003 .. 0:00:00.003, p=3.66%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Parse lineitem]: (0:00:07.838 .. 0:00:07.838, p=18.05%)
+DEBUG PlanImplementation - Estimated execution time of JavaMap[Project attributes]: (0:00:00.029 .. 0:00:00.029, p=14.62%)
+DEBUG PlanImplementation - Estimated execution time of JavaFilter[Filter by shipdate]: (0:00:00.010 .. 0:00:00.010, p=16.24%)
+DEBUG PlanImplementation - Estimated execution time of JavaReduceBy[Aggregate]: (0:00:00.018 .. 0:00:00.018, p=3.66%)
+DEBUG PlanImplementation - >>> Glue operators
+DEBUG PlanImplementation - >>> Loops
+INFO  Job - StopWatch results:
+* Optimization                            - 0:00:00.462
+  * Prepare                               - 0:00:00.078
+    * Prune&Isolate                       - 0:00:00.005
+    * Transformations                     - 0:00:00.073
+    * Sanity                              - 0:00:00.000
+  * Cardinality&Load Estimation           - 0:00:00.352
+    * Create OptimizationContext          - 0:00:00.003
+    * Create CardinalityEstimationManager - 0:00:00.001
+    * Push Estimation                     - 0:00:00.348
+      * Estimate source cardinalities     - 0:00:00.341
+  * Create Initial Execution Plan         - 0:00:00.027
+    * Enumerate                           - 0:00:00.011
+      * Concatenation                     - 0:00:00.006
+        * Channel Conversion              - 0:00:00.003
+      * Prune                             - 0:00:00.000
+    * Pick Best Plan                      - 0:00:00.007
+    * Split Stages                        - 0:00:00.005
+* Execution                               - 0:00:00.001
+  * Execution 0                           - 0:00:00.001
+* Post-processing                         - 0:00:00.001
+  * Release Resources                     - 0:00:00.001

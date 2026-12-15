@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prints the next N configs of a sweep list that have not finished or failed yet (used by run-server.sh).
+"""Prints the next N configs of a sweep list that have not finished or failed yet (used by run-k8s.sh and run-server.sh).
 
     next_chunk.py LIST DONE_IDS RUN_LOG N
 
@@ -14,9 +14,10 @@ def config_id(line):
     """Same as config_id() in run-profiling.sh: label|op|source|r<rows>|rr<right>|k<keys>|s<sel>|w<words>."""
     res, op, src, rows, right, keys, sel, words = line.split("|")
     heap, gc, cpus = res.split(":")
-    rr = right if op in ("join", "union", "cartesian") else "0"
-    s = sel if op == "filter" else "-"
-    label = f"heap{heap}-{gc}-{cpus}" if cpus.startswith("p") else f"heap{heap}-{gc}-cpu{cpus}"  # postgres: pN[i]
+    base = op.split(":")[0]  # op spec op:udf:work
+    rr = right if base in ("join", "union", "cartesian") else "0"
+    s = sel if base == "filter" else "-"
+    label = f"heap{heap}-{gc}-cpu{cpus}"
     return f"{label}|{op}|{src}|r{rows}|rr{rr}|k{keys}|s{s}|w{words}"
 
 

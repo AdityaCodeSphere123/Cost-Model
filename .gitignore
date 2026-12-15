@@ -9,3 +9,11 @@ prepare.log
 .measure.lock/
 __pycache__/
 server-data/
+# made on the server
+server/k8s/image.txt
+server/k8s/driver-jars/
+k8s-check/
+start.log
+.start-bg.sh
+.start.pid
+.collect-*.log

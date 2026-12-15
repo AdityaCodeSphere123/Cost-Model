@@ -76,7 +76,9 @@ usage() {
 Options
   --profile quick|default|full   size of the grid (default: default)
   --ops "a b c"                  operators to run (default: all)
-                                 map filter flatmap reduceby groupby globalreduce count distinct sort textsink join union cartesian
+                                 source map filter flatmap reduceby groupby globalreduce count distinct sort textsink join union cartesian
+                                 (source = the source operator itself, --sources picks text file or in-memory collection;
+                                 map/filter/flatmap also as UDF families op:udf:work, e.g. map:csv:4, udf = csv date regex split burn)
   --sources "text collection"    text = read a CSV file (includes disk I/O); collection = in-memory input
   --rows "N N N"                 input sizes
   --resources "HEAP:GC:CPUS ..." JVM resource settings
@@ -129,7 +131,7 @@ done
 # ---------------------------------------------------------------------------------------------
 # Grids. Selectivities are written the way Java prints doubles (1.0, not 1) so resume can match them.
 # ---------------------------------------------------------------------------------------------
-ALL_OPS="map filter flatmap reduceby groupby globalreduce count distinct sort textsink join union cartesian"
+ALL_OPS="source map filter flatmap reduceby groupby globalreduce count distinct sort textsink join union cartesian"
 case "$PROFILE" in
   quick)
     D_ROWS="10000 100000"
@@ -295,6 +297,8 @@ for res in $RESOURCES; do
             done ;;
           union)
             add "$res|$op|$src|$n|$n|1000|0.5|8" ;;
+          source)  # the source itself: N rows vs 1 row (row width matters: words)
+            for w in $WORDS; do add "$res|$op|$src|$n|0|1000|0.5|$w"; done ;;
           cartesian)
             ;; # own grid below
           *)
@@ -349,11 +353,16 @@ CP="$BUILD:$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*"
 
 # The UDF cost probe is compiled from Wayang's source, so the profiler measures functions exactly as the optimizer
 # does (and works with a distribution built before the probe existed). $BUILD comes first on the classpath.
-UDF_PROBE_SRC="${UDF_PROBE_SRC:-$HERE/../../wayang/wayang-commons/wayang-core/src/main/java/org/apache/wayang/core/optimizer/costs/learned/UdfCostProbe.java}"
+UDF_PROBE_SRC="${UDF_PROBE_SRC:-${WAYANG_SRC:-$HERE/../../wayang}/wayang-commons/wayang-core/src/main/java/org/apache/wayang/core/optimizer/costs/learned/UdfCostProbe.java}"
 [[ -f "$UDF_PROBE_SRC" ]] || { echo "UdfCostProbe.java not found at $UDF_PROBE_SRC (set UDF_PROBE_SRC)"; exit 1; }
-if [[ ! -f "$BUILD/wayangprof/JavaOperatorProfiler.class" || "$HERE/src/wayangprof/JavaOperatorProfiler.java" -nt "$BUILD/wayangprof/JavaOperatorProfiler.class" || "$UDF_PROBE_SRC" -nt "$BUILD/wayangprof/JavaOperatorProfiler.class" ]]; then
+# The static UDF analysis (UdfStaticAnalysis, reads a function's bytecode) is compiled in the same way. It is newer
+# than the pushed Wayang branch, so Cost-Model/common/java/ carries a copy (refreshed by make-bundle.sh).
+UDF_STATIC_SRC="${UDF_STATIC_SRC:-$(dirname "$UDF_PROBE_SRC")/UdfStaticAnalysis.java}"
+[[ -f "$UDF_STATIC_SRC" ]] || UDF_STATIC_SRC="$HERE/../common/java/UdfStaticAnalysis.java"
+[[ -f "$UDF_STATIC_SRC" ]] || { echo "UdfStaticAnalysis.java not found (set UDF_STATIC_SRC)"; exit 1; }
+if [[ ! -f "$BUILD/wayangprof/JavaOperatorProfiler.class" || "$HERE/src/wayangprof/JavaOperatorProfiler.java" -nt "$BUILD/wayangprof/JavaOperatorProfiler.class" || "$UDF_PROBE_SRC" -nt "$BUILD/wayangprof/JavaOperatorProfiler.class" || "$UDF_STATIC_SRC" -nt "$BUILD/wayangprof/JavaOperatorProfiler.class" ]]; then
   say "compiling the profiler"
-  "$JAVAC" -nowarn -d "$BUILD" -cp "$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*" "$HERE/src/wayangprof/JavaOperatorProfiler.java" "$UDF_PROBE_SRC" || exit 1
+  "$JAVAC" -nowarn -d "$BUILD" -cp "$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*" "$HERE/src/wayangprof/JavaOperatorProfiler.java" "$UDF_PROBE_SRC" "$UDF_STATIC_SRC" || exit 1
 fi
 
 PIDRUSAGE=""
@@ -383,9 +392,11 @@ if (( ADD_ESTIMATES )); then
   FAILED=0
   while IFS='|' read -r op src n rr k s w label _cores; do
     right=$n; (( rr > 0 )) && right=$rr
+    EST_UDF=()   # op spec op:udf:work (UDF family) -> --op op --udf udf --work work
+    if [[ "$op" == *:* ]]; then IFS=: read -r op e_udf e_work <<<"$op"; EST_UDF=(--udf "$e_udf" --work "${e_work:-1}"); fi
     # shellcheck disable=SC2086
     "$JAVA" $JAVA_EXTRA -Dlog4j.configurationFile="file://$HERE/log4j2-quiet.xml" -cp "$CP" wayangprof.JavaOperatorProfiler \
-      --op "$op" --source "$src" --rows "$n" --right-rows "$right" --keys "$k" --sel "$s" --words "$w" \
+      --op "$op" ${EST_UDF[@]+"${EST_UDF[@]}"} --source "$src" --rows "$n" --right-rows "$right" --keys "$k" --sel "$s" --words "$w" \
       --data-dir "$DATA_DIR" --resource "$label" --estimate-only --out "$EST" </dev/null >>"$LOG" 2>&1 \
       || { FAILED=$((FAILED + 1)); say "   FAILED $label|$op|$src|r$n (see $LOG)"; }
   done < <("$PYTHON" "$HERE/wayang_estimates.py" configs "$RAW")

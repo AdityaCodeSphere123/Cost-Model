@@ -1,0 +1,4 @@
+v1|code=b12f68bc6b12f558815c|input=file:///Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/benchmark-run/data/sf1/orders.tbl@170452161@1791180821195	369.9096666666667	Parse orders
+v1|code=1f94354cb49e20acb944|input=file:///Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/benchmark-run/data/sf1/customer.tbl@24196144@1791180775208	161.98076923076923	Parse customers
+v1|code=9372d41849c16cbea3d7|input=file:///Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/benchmark-run/data/sf1/lineitem.tbl@753862072@1791180860802	1042.1665	Parse line items
+v1|code=504d33913fb058669214|input=file:///Users/aditya/Desktop/classes/Apache-Wayang-Minor-Project-/benchmark-run/data/sf1/customer.tbl@24196144@1791180775208>1f94354cb49e20acb944	4.621535796766744	Filter customers

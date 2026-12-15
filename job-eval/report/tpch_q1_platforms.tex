@@ -1,0 +1,49 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+{\large\textbf{TPC-H Q1: operator placement of Wayang (tuned) with Java and Spark allowed}}
+
+\vspace{4pt}
+\begin{tabular}{@{}r l l >{\raggedright\arraybackslash}p{7.4cm}@{}}
+\toprule
+\# & Operator & Platform & What it does \\
+\midrule
+1 & Load lineitem         & Spark & read \texttt{lineitem.tbl} \\
+2 & Parse lineitem        & Spark & split each line into fields \\
+3 & Filter by shipdate    & Spark & keep rows with shipdate $\le$ cutoff \\
+4 & Project attributes    & Spark & keep only the needed columns \\
+5 & Aggregate (reduceBy)  & Spark & group by returnflag, linestatus and sum \\
+6 & Finalize aggregation  & Spark & compute the averages \\
+7 & SparkCollect (conversion) & Spark $\rightarrow$ Java & bring the 4 result rows from Spark to the driver \\
+8 & collect() sink        & Java  & hand the 4 rows to the program \\
+\bottomrule
+\end{tabular}
+
+All the work (steps 1--6) runs on Spark. Java receives only the 4 result rows at the end. The Spark-only plan is
+the same, except that step 8 is Spark's own collect sink (\texttt{SparkLocalCallbackSink}) and there is no
+conversion step.
+
+Wayang picks Java for the last step because its cost model rates a Spark collect followed by a Java sink as
+slightly cheaper than the Spark sink for a few rows (estimated 2{,}290\,ms vs.\ 2{,}351\,ms). The measured
+difference is also small:
+
+\begin{tabular}{@{}l l r@{}}
+\toprule
+Plan & Measured runs (ms) & Median (ms) \\
+\midrule
+Spark only  & 2{,}864 / 3{,}049 / 2{,}986 & 2{,}986 \\
+Spark+Java  & 2{,}790 / 2{,}823 / 3{,}052 & 2{,}823 \\
+\bottomrule
+\end{tabular}
+
+The two plans are effectively the same. Using two platforms neither helps nor hurts here; the plan is labelled
+Spark+Java only because the final sink runs on Java.
+
+\end{document}

@@ -21,8 +21,10 @@ Verdicts per run (1 = ok, 0 = disturbed, '' = cannot tell, e.g. no counters or t
             still clocking up and read low anyway. A short run gets the majority verdict of the 3 judged runs
             nearest in time, if all are within CLOCK_NEIGHBOUR_S (the power state belongs to the machine at that time).
   quiet_ok  lane_foreign_cpu_cores <= MAX_LANE_FOREIGN_CORES if the run was pinned to a lane, else
-            foreign_cpu_cores <= MAX_FOREIGN_CORES. Judged only when the run is long enough for the 10 ms
-            tick counters to resolve that much.
+            foreign_cpu_cores <= MAX_FOREIGN_CORES. Judged only when the run is long enough for the counters to
+            resolve that much. Linux: the busy time of the CPUs from /proc/schedstat in ns (os_lane_run_ns /
+            os_sys_run_ns) when the row has it, so only the own CPU's one 10 ms tick limits it (runs >= ~0.1 s);
+            else /proc/stat's 10 ms ticks per CPU (runs >= ~0.25 s on 2 CPUs, ~0.7 s on 8).
 
 A baseline/operator pair is disturbed if either of its runs is (pair_flags).
 Only the Python standard library is used.
@@ -39,6 +41,8 @@ MAX_LANE_FOREIGN_CORES = 0.25  # on the run's own pinned CPUs: nothing else shou
 MIN_CLOCK_JUDGE_NS = 3e8       # CPU time below this: the clock is still ramping up, no verdict of its own
 CLOCK_NEIGHBOUR_S = 300        # ... but the verdict of the 3 judged runs nearest in time, if this close
 TICK_NS = 1e7                  # busy-time counters count in 10 ms ticks
+PRECISE_SLACK_NS = TICK_NS + 2e6  # ns busy counters (/proc/schedstat) - own CPU, which on Linux is still in ticks
+                                  # (the JDK's getProcessCpuTime uses times()): one tick + read-out slack
 
 
 def num(v):
@@ -65,6 +69,23 @@ def own_cpu_ns(r):
     return own
 
 
+def _precise_own(r):
+    """Own CPU for the exec window (process CPU + Kubernetes pods' cgroup CPU), or None. Also None
+    when the ns run-time counters do not cover it (busy < own: schedstat not counting), so the tick path is used."""
+    if r.get("os_window") != "exec":
+        return None
+    own = num(r.get("process_cpu_exec_ns"))
+    if own is None:
+        return None
+    pods = num(r.get("executors_cgroup_cpu_ns"))
+    if pods is not None and pods > 0:
+        own += pods
+    run = num(r.get("os_sys_run_ns"))
+    if run is None or run < 0.9 * own - PRECISE_SLACK_NS:
+        return None
+    return own
+
+
 def window_ns(r):
     """Wall time of the OS counters' window: the exec window, or the whole execute() calls."""
     if r.get("os_window") == "exec":
@@ -78,13 +99,13 @@ def _fmt(x, digits=4):
     return "" if x is None else f"{x:.{digits}g}"
 
 
-def _foreign(busy, own, wall, cpus, limit):
+def _foreign(busy, own, wall, cpus, limit, slack_ns=None):
     """(foreign cores, verdict) for one busy-time counter."""
     if busy is None or own is None or not wall or wall <= 0:
         return None, ""
     cores = max(0.0, (busy - own) / wall)
-    # tick error of busy (cpus counters) and own (1 counter), each up to 1 tick
-    err = ((cpus or 1) + 1) * TICK_NS / wall
+    # tick error of busy (cpus counters) and own (1 counter), each up to 1 tick; or the slack of ns counters
+    err = (slack_ns if slack_ns is not None else ((cpus or 1) + 1) * TICK_NS) / wall
     if err > limit / 2:
         return cores, ""
     return cores, "1" if cores <= limit else "0"
@@ -123,14 +144,22 @@ def annotate(rows):
         else:
             r["_clock"] = None
         wall = window_ns(r)
-        cores, verdict_machine = _foreign(num(r.get("os_sys_busy_ns")), own, wall,
-                                          num(r.get("os_sys_cpus_after")), MAX_FOREIGN_CORES)
-        lane, verdict_lane = _foreign(num(r.get("os_lane_busy_ns")), own, wall,
-                                      num(r.get("os_lane_cpus_after")), MAX_LANE_FOREIGN_CORES)
+        precise = _precise_own(r)
+        if precise is not None and num(r.get("os_sys_run_ns")) is not None:
+            # ns busy counters: one tick of slack (own CPU) instead of one tick per CPU + one
+            cores, verdict_machine = _foreign(num(r.get("os_sys_run_ns")), precise, wall, 0, MAX_FOREIGN_CORES, PRECISE_SLACK_NS)
+            lane, verdict_lane = _foreign(num(r.get("os_lane_run_ns")), precise, wall, 0, MAX_LANE_FOREIGN_CORES, PRECISE_SLACK_NS)
+            lane_known = r.get("os_lane_run_ns") not in (None, "")
+        else:
+            cores, verdict_machine = _foreign(num(r.get("os_sys_busy_ns")), own, wall,
+                                              num(r.get("os_sys_cpus_after")), MAX_FOREIGN_CORES)
+            lane, verdict_lane = _foreign(num(r.get("os_lane_busy_ns")), own, wall,
+                                          num(r.get("os_lane_cpus_after")), MAX_LANE_FOREIGN_CORES)
+            lane_known = r.get("os_lane_busy_ns") not in (None, "")
         r["foreign_cpu_cores"] = _fmt(cores, 3)
         r["lane_foreign_cpu_cores"] = _fmt(lane, 3)
         # Pinned to a lane: other lanes use other CPUs by design, so only the lane's own CPUs decide.
-        r["quiet_ok"] = verdict_lane if r.get("os_lane_busy_ns") not in (None, "") else verdict_machine
+        r["quiet_ok"] = verdict_lane if lane_known else verdict_machine
 
     # Usual clock per CPU model (host names change between sessions, the chip does not): median of judged runs.
     machine = lambda r: r.get("cpu_model") or r.get("host", "")

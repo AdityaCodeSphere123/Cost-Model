@@ -100,12 +100,14 @@ spec:
       command: ["/bin/bash", "-c"]
       args:
         - |
+          {
           echo "uid=\$(id -u)"
           if [ -f /sys/fs/cgroup/cpu.max ]; then echo "cpu.max=\$(cat /sys/fs/cgroup/cpu.max)";
           else echo "cpu.max=\$(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us) \$(cat /sys/fs/cgroup/cpu/cpu.cfs_period_us)"; fi
           echo "java=\$(java -version 2>&1 | head -1)"
           echo "spark_jars=\$(ls /opt/spark/jars | wc -l)"
-          echo hello >$HP/from-pod.txt && echo "wrote=ok"
+          } >$HP/pod-out.txt 2>&1
+          echo hello >$HP/from-pod.txt
       resources:
         requests: {cpu: "2", memory: 512Mi}
         limits: {cpu: "2", memory: 512Mi}
@@ -119,7 +121,9 @@ for _ in $(seq 1 90); do
   [[ "$phase" == Succeeded || "$phase" == Failed ]] && break
   sleep 2
 done
-plog=$(k logs "$POD" -n "$NS" 2>&1); echo "$plog" | sed 's/^/        pod: /'
+# The pod's output comes through the host folder, not kubectl logs (that goes API server -> kubelet, which a proxy
+# set for k3s itself can break; the collection never needs it).
+plog=$(cat "$HP/pod-out.txt" 2>/dev/null); echo "$plog" | sed 's/^/        pod: /'
 if [[ "$phase" != Succeeded ]]; then
   bad "pod ended as '${phase:-not started}'"
   k describe pod "$POD" -n "$NS" | sed -n '/Events:/,$p' | tail -8 | sed 's/^/        /'

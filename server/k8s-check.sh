@@ -145,7 +145,12 @@ if "$HERE/run-k8s.sh" --check --out "$OUT/spark" >"$OUT/spark.txt" 2>&1; then
   grep -E "^  (ok|FAIL)|K8S CHECK|DATA OK|DATA HAS" "$OUT/spark.txt"
   ok "Spark driver + executor pods, shuffle, pod cgroups, self-test, validation"
 else
-  grep -E "^  (ok|FAIL)|ERROR|K8S CHECK|Exception" "$OUT/spark.txt" | head -25
+  echo "        ---- last lines of run-k8s.sh:"; tail -25 "$OUT/spark.txt" | sed 's/^/        /'
+  for f in "$OUT"/spark/check/*-runner.log; do
+    [[ -s "$f" ]] && { echo "        ---- last lines of $f:"; grep -vE '^\s*at ' "$f" | tail -25 | sed 's/^/        /'; }
+  done
+  echo "        ---- pods:"; k get pods -n "$NS" 2>&1 | tail -6 | sed 's/^/        /'
+  echo "        ---- events:"; k get events -n "$NS" --sort-by=.lastTimestamp 2>&1 | tail -8 | sed 's/^/        /'
   bad "run-k8s.sh --check failed (full output: $OUT/spark.txt; pods: kubectl get pods -n $NS; events: kubectl get events -n $NS)"
   stop
 fi

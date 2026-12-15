@@ -6,7 +6,7 @@
 #   ./k8s/build-image.sh --no-load     # only build
 #
 # What it does:
-#   1. pulls apache/spark:3.5.7-scala2.12-java17-ubuntu and checks its Spark version matches the driver's jars;
+#   1. pulls docker.io/apache/spark:3.5.7-scala2.12-java17-ubuntu and checks its Spark version matches the driver's jars;
 #   2. image jars = the driver's Spark jars (bundle spark-jars/) + the base image's jars the driver does not have
 #      (spark-kubernetes, the Kubernetes client); those extra jars are also copied to k8s/driver-jars/, which run-k8s.sh
 #      puts on the driver's classpath: driver and executors then run the very same jars;
@@ -16,7 +16,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVER="$(cd "$HERE/.." && pwd)"
-BASE="${BASE_IMAGE:-apache/spark:3.5.7-scala2.12-java17-ubuntu}"
+BASE="${BASE_IMAGE:-docker.io/apache/spark:3.5.7-scala2.12-java17-ubuntu}"
 LOAD=1
 [[ "${1:-}" == "--no-load" ]] && LOAD=0
 say() { echo "[$(date '+%F %T')] build-image: $*"; }
@@ -73,7 +73,7 @@ def version(d, a):
 have = {artifact(f) for f in os.listdir(ctx) if f.endswith(".jar")}
 vb, vd = version(base, "spark-core_2.12"), version(ctx, "spark-core_2.12")
 if vb != vd:
-    sys.exit(f"base image Spark {vb}, driver Spark {vd}: set BASE_IMAGE to apache/spark:{vd}-scala2.12-java17-ubuntu")
+    sys.exit(f"base image Spark {vb}, driver Spark {vd}: set BASE_IMAGE to docker.io/apache/spark:{vd}-scala2.12-java17-ubuntu")
 added = []
 for f in sorted(os.listdir(base)):
     if f.endswith(".jar") and artifact(f) not in have:

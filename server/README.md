@@ -90,7 +90,7 @@ How it runs (client mode): the profiler JVM on the host is the Spark driver, pin
 config Spark starts N executor pods in namespace `wayang-prof` with exactly C CPUs (request = limit) and the same
 executor heap for every shape. The pods:
 
-- use the image `wayang-prof-spark:3.5.7-...` (`k8s/Dockerfile`): the official `apache/spark:3.5.7-scala2.12-java17-ubuntu`
+- use the image `wayang-prof-spark:3.5.7-...` (`k8s/Dockerfile`): the official `docker.io/apache/spark:3.5.7-scala2.12-java17-ubuntu`
   with its jars replaced by the driver's own Spark jars, so driver and executors run identical classes;
 - see Wayang's jars, the profiler classes, the inputs and the output folder at the same paths (hostPath volumes);
 - run as your user, so their files are yours and the driver can read their `/proc` entries;

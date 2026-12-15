@@ -5,7 +5,7 @@
 # Wayang needs) and the Kubernetes jars of the base image, so driver and executors run the very same classes.
 # Wayang's jars and the profiler classes are NOT in the image: the pods mount them from the host at the same paths
 # (spark.executor.extraClassPath, run-k8s.sh).
-ARG BASE=apache/spark:3.5.7-scala2.12-java17-ubuntu
+ARG BASE=docker.io/apache/spark:3.5.7-scala2.12-java17-ubuntu
 FROM ${BASE}
 USER root
 RUN rm -rf /opt/spark/jars && mkdir -p /opt/spark/jars

@@ -178,7 +178,8 @@ make_lists() {
     (( ${#lanes[@]} )) || continue
     if [[ ! -s "$RUN/lists/$p.list" ]]; then
       read -r cpus mem heap <<<"$first"
-      count=100000
+      # Big enough not to run out in a run of more than a week (a lane that finishes its list stops early).
+      count=500000; [[ $p == spark ]] && count=200000
       seed=2; [[ $p == spark ]] && seed=3
       # CPUs of one lane, memory of one lane: every setting in the list fits every lane of this platform
       "$PYTHON" "$HERE/sweep.py" --platform "$p" --cores "$(awk -F, '{print NF}' <<<"$cpus")" --mem-gb "${mem%.*}" \

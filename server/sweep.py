@@ -13,12 +13,16 @@ taken if its cell is still empty. When an operator's cells are full, the cells a
 x1.2) and filling goes on. So every prefix of the list is spread over the whole space (a run that stops early still
 covers it evenly) and two configs never differ by only one small step until the coarse grid is used up.
 
+    levels      every config is easy (35%), moderate (40%) or difficult (25%): input rows 10k-100k / 100k-1M / 1M-10M,
+                words 1-8 / 4-32 / 16-64, functions cheap / any / heavy, join output and cartesian size small / mid /
+                large; difficult runs may take up to ~20 s (others ~6 s)
     rows        10,000 .. 10,000,000, log-uniform (x1.25 steps); collection inputs up to 2,000,000; one input <= 4 GB
     words       1 .. 64 words of text per row, every operator (row width; flatmap fan-out = words)
     keys        reduceby, groupby, distinct: 1 .. rows distinct keys, log-uniform (output / input = keys / rows)
     sel         filter: 0.03 .. 1.0 (steps of 0.01), and 20% very selective: 0, 0.001, 0.002, 0.005, 0.01, 0.02
-    udf         75% of map / filter / flatmap configs: 12 families (trivial, fixed and data-dependent code for
-                the static analysis), work 1 .. 16; one run kept below ~6 s (expensive UDFs get smaller inputs)
+    udf         75% of map / filter / flatmap configs: 21 families: arithmetic, comparisons, math, BigDecimal, lookups,
+                number / CSV / date / JSON parsing, regex search and split, string split / substr / build / format,
+                hashing, edit distance, sums, and composite TPC-H-like records and word statistics; work 1 .. 16
     weight      map, filter and flatmap get 3 turns per round, every other operator 1
     source      the source operator alone (text file or in-memory collection), N rows vs 1 row
     join        right input 0.1 .. 10 x the left; output / larger input 0.01 (most rows find no partner) .. 100
@@ -44,7 +48,20 @@ UDF_OPS = {"map", "filter", "flatmap"}
 # UDF families, covering every kind of the static analysis (UdfStaticAnalysis): trivial arith / cmp / math, fixed
 # decimal (and arith / cmp / math at 16 unrolled terms), data-dependent csv / date / regex / split / burn / substr /
 # concat / lookup.
-UDFS = ["csv", "date", "regex", "split", "burn", "arith", "cmp", "math", "decimal", "substr", "concat", "lookup"]
+UDFS = ["csv", "date", "regex", "split", "burn", "arith", "cmp", "math", "decimal", "substr", "concat", "lookup",
+        "record", "wordstats", "resplit", "numparse", "json", "hash", "format", "editdist", "accum"]
+# Difficulty levels: each config is drawn from one level, so every part of the list mixes easy, moderate and
+# difficult cases of every operator: input size, row width, the function's cost, join / cartesian output.
+TIERS = [("easy", 0.35), ("moderate", 0.40), ("hard", 0.25)]
+TIER_ROWS = {"easy": (10_000, 100_000), "moderate": (100_000, 1_000_000), "hard": (1_000_000, 10_000_000)}
+TIER_WORDS = {"easy": [1, 2, 4, 8], "moderate": [4, 8, 16, 32], "hard": [16, 32, 64]}
+CHEAP_UDFS = ["arith", "cmp", "math", "lookup", "substr", "numparse", "accum"]
+HEAVY_UDFS = ["record", "wordstats", "csv", "date", "regex", "resplit", "split", "json", "hash", "format", "editdist",
+              "decimal", "concat", "burn"]
+TIER_UDFS = {"easy": (CHEAP_UDFS, [1, 2, 4]), "moderate": (UDFS, [1, 2, 4, 8]), "hard": (HEAVY_UDFS, [4, 8, 16])}
+TIER_JOIN_RATIO = {"easy": (0.01, 1), "moderate": (0.1, 10), "hard": (1, 100)}     # join output / larger input
+TIER_CARTESIAN = {"easy": (20_000, [10, 20, 50]), "moderate": (50_000, [50, 100, 200]), "hard": (100_000, [200, 500, 1000])}
+TIER_MAX_RUN_NS = {"easy": 6e9, "moderate": 6e9, "hard": 20e9}
 UDF_WORK = [1, 2, 4, 8, 16]
 P_UDF = 0.75          # share of map / filter / flatmap configs that run a UDF family (the rest: the plain function)
 FN_WEIGHT = 3         # map / filter / flatmap get this many turns per round (other operators one)
@@ -56,7 +73,10 @@ KEYED = {"reduceby", "groupby", "distinct"}
 # with the row's text). Only used to keep one run below MAX_RUN_NS, so rough numbers are enough.
 UDF_NS = {"csv": (800, 330, False), "date": (0, 340, False), "regex": (0, 540, True), "split": (0, 275, True),
           "burn": (0, 600, False), "arith": (10, 1, False), "cmp": (10, 3, False), "math": (10, 16, False),
-          "decimal": (0, 110, False), "substr": (0, 62, True), "concat": (0, 225, True), "lookup": (0, 8, False)}
+          "decimal": (0, 110, False), "substr": (0, 62, True), "concat": (0, 225, True), "lookup": (0, 8, False),
+          "record": (1500, 900, False), "wordstats": (1500, 450, True),
+          "resplit": (0, 1200, True), "numparse": (0, 190, False), "json": (800, 90, True), "hash": (800, 280, True),
+          "format": (3000, 1200, False), "editdist": (0, 2200, True), "accum": (0, 60, True)}
 MAX_RUN_NS = 6e9      # estimated single-thread time of one run of a map / filter / flatmap plan
 # UDF_NS was measured on an Apple M4 Pro; one core of the datasys server (Xeon Silver 4314, 2.4-3.4 GHz) is about this
 # much slower per thread, so the run cap holds on the machine that collects the data.
@@ -110,36 +130,45 @@ def log_uniform(rng, lo, hi):
     return 2 ** rng.uniform(math.log2(lo), math.log2(hi))
 
 
-def sample_data(rng, op, heap):
+def sample_data(rng, op, heap, tier=None):
     """A data config without the setting: op|source|rows|right_rows|keys|sel|words, or None if it does not fit."""
+    if tier is None:
+        tier = rng.choices([t for t, _ in TIERS], [w for _, w in TIERS])[0]
     p_collection = 0.5 if op == "source" else 0.15
     source = "collection" if rng.random() < p_collection else "text"
-    levels = ROW_LEVELS if source == "text" else [r for r in ROW_LEVELS if r <= MAX_COLLECTION_ROWS]
+    lo, hi = TIER_ROWS[tier]
+    levels = [r for r in (ROW_LEVELS if source == "text" else [r for r in ROW_LEVELS if r <= MAX_COLLECTION_ROWS])
+              if lo <= r <= hi]
+    if not levels:
+        return None
     rows = rng.choice(levels)
     right, keys, sel = 0, 1000, 0.5
-    words = rng.choice(WORDS)
+    words = rng.choice(TIER_WORDS[tier])
     spec = op
     if op in UDF_OPS and rng.random() < P_UDF:
-        spec = f"{op}:{rng.choice(UDFS)}:{rng.choice(UDF_WORK)}"
+        fams, works = TIER_UDFS[tier]
+        spec = f"{op}:{rng.choice(fams)}:{rng.choice(works)}"
     if op == "filter":
         # keys stay 1000: the filter keeps key < round(sel x 1000), so sel has a resolution of 0.001
         sel = rng.choice(LOW_SEL) if rng.random() < 0.2 else round(rng.uniform(0.03, 1.0), 2)
     elif op in KEYED:
         keys = max(1, min(rows, int(round(log_uniform(rng, 1, rows)))))
     elif op == "join":
-        right = rng.choice([r for r in levels if rows / 10 <= r <= rows * 10])
-        ratio = log_uniform(rng, 0.01, 100)                  # output rows / larger input
+        right = rng.choice([r for r in ROW_LEVELS if rows / 10 <= r <= rows * 10
+                            and (source == "text" or r <= MAX_COLLECTION_ROWS)])
+        ratio = log_uniform(rng, *TIER_JOIN_RATIO[tier])      # output rows / larger input
         keys = max(1, int(round(rows * right / (ratio * max(rows, right)))))
         if rows * right / keys > MAX_OUT:
             return None
     elif op == "union":
         right = rng.choice(levels)
     elif op == "cartesian":
-        rows = rng.choice([r for r in levels if r <= 100_000])
-        right = rng.choice([10, 20, 50, 100, 200, 500, 1000])
+        max_left, rights = TIER_CARTESIAN[tier]
+        rows = rng.choice([r for r in ROW_LEVELS if r <= max_left and (tier == "easy" or r > max_left // 5)])
+        right = rng.choice(rights)
         if rows * right > MAX_OUT:
             return None
-    if op in UDF_OPS and rows * est_ns_per_row(spec, words) > MAX_RUN_NS:
+    if op in UDF_OPS and rows * est_ns_per_row(spec, words) > TIER_MAX_RUN_NS[tier]:
         return None
     if max(rows, right) * row_bytes(words) > MAX_INPUT_BYTES:
         return None

@@ -1139,10 +1139,12 @@ public final class SparkOperatorProfiler {
 
     // Families by what the static analysis (UdfStaticAnalysis) calls them, so the data has every kind:
     //   trivial: arith, cmp (math up to 8 terms)   fixed: decimal (math at 16 terms: > 300 instructions)
-    //   data-dependent: csv, date, regex, split, burn, substr, concat, lookup
+    //   data-dependent: csv, date, regex, split, burn, substr, concat, lookup; composite (several kinds of calls,
+    //   branches, nested loops, collections): record, wordstats
     // arith / cmp / math / decimal are straight-line code (no loop): work = number of unrolled terms (1, 2, 4, 8, 16).
     static final List<String> UDFS = List.of("plain", "csv", "date", "regex", "split", "burn",
-            "arith", "cmp", "math", "decimal", "substr", "concat", "lookup");
+            "arith", "cmp", "math", "decimal", "substr", "concat", "lookup", "record", "wordstats",
+            "resplit", "numparse", "json", "hash", "format", "editdist", "accum");
 
     /** A small dimension table for the lookup family (key -> name), like a join with a tiny table inside a UDF. */
     static final int DIM_SIZE = 1000;
@@ -1157,6 +1159,7 @@ public final class SparkOperatorProfiler {
     /** Not final, so the JIT cannot prove that a comparison with it is always false and drop the work. */
     static long NEVER = Long.MIN_VALUE;
 
+    static final java.util.regex.Pattern SPLIT_RE = java.util.regex.Pattern.compile("[aeiou]+|\\s+");
     static final java.util.regex.Pattern WORD_RE = java.util.regex.Pattern.compile("([a-e])[a-z]*([aeiou])[a-z]{2,}");
 
     /** The per-row work of one UDF family. */
@@ -1289,6 +1292,175 @@ public final class SparkOperatorProfiler {
                     for (int i = 0; i < n; i++) {
                         String name = DIM.get((r.key + i) % DIM_SIZE);
                         h += (name == null ? 0 : name.length()) + (DIM_LENGTHS.contains(r.text.length() + i) ? 1 : 0);
+                    }
+                    return h;
+                };
+            case "record":
+                // A whole TPC-H-style row pipeline in one function: parse a record, money in BigDecimal, a date with
+                // calendar arithmetic, branches on a flag and on a regex match, and an output string.
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        String line = r.id + "|" + r.key + "|" + r.value + "|" + (r.key % 11) + "|" + date(r.id + i)
+                                + "|" + ((r.id + i) % 3 == 0 ? "R" : "N") + "|" + r.text;
+                        String[] f = line.split("\\|");
+                        java.math.BigDecimal price = new java.math.BigDecimal(f[2]);
+                        java.math.BigDecimal disc = java.math.BigDecimal.valueOf(Integer.parseInt(f[3]), 2);
+                        java.math.BigDecimal net = price.multiply(java.math.BigDecimal.ONE.subtract(disc))
+                                .setScale(2, java.math.RoundingMode.HALF_UP);
+                        String[] ymd = f[4].split("-");
+                        java.util.GregorianCalendar cal = new java.util.GregorianCalendar(
+                                Integer.parseInt(ymd[0]), Integer.parseInt(ymd[1]) - 1, Integer.parseInt(ymd[2]));
+                        cal.add(java.util.Calendar.DAY_OF_MONTH, 90);
+                        boolean returned = f[5].equals("R");
+                        boolean special = WORD_RE.matcher(f[6]).find();
+                        StringBuilder out = new StringBuilder(64);
+                        out.append(f[0]).append(',').append(net.toPlainString()).append(',').append(cal.get(java.util.Calendar.YEAR));
+                        if (returned && special) out.append(",RS");
+                        else if (returned) out.append(",R");
+                        else if (special) out.append(",S");
+                        h += out.toString().hashCode() + net.signum();
+                    }
+                    return h;
+                };
+            case "wordstats":
+                // Collection-heavy: count word prefixes in a HashMap, a nested loop over every word's characters
+                // (work grows with the text), sort the counts and keep the top 3.
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        java.util.HashMap<String, Integer> counts = new java.util.HashMap<>();
+                        for (String w : r.text.split(" ")) {
+                            if (w.isEmpty()) continue;
+                            counts.merge(w.length() > 3 ? w.substring(0, 3) : w, 1, Integer::sum);
+                            int vowels = 0;
+                            for (int k = 0; k < w.length(); k++) {
+                                char ch = w.charAt(k);
+                                if (ch == 'a' || ch == 'e' || ch == 'i' || ch == 'o' || ch == 'u') vowels++;
+                            }
+                            h += (long) vowels * (i + 1);
+                        }
+                        java.util.List<java.util.Map.Entry<String, Integer>> top = new java.util.ArrayList<>(counts.entrySet());
+                        top.sort(java.util.Map.Entry.<String, Integer>comparingByValue().reversed());
+                        for (int k = 0; k < Math.min(3, top.size()); k++) h += (long) top.get(k).getKey().hashCode() * top.get(k).getValue();
+                    }
+                    return h;
+                };
+            case "resplit":
+                // Regex splitting: split the text on a pattern and aggregate the pieces.
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        for (String p : SPLIT_RE.split(r.text)) h += p.length() * 31L + (p.isEmpty() ? 0 : p.charAt(0)) + i;
+                    }
+                    return h;
+                };
+            case "numparse":
+                // Number parsing: numbers written as decimal / hex / floating-point strings and parsed back.
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        String a = Long.toString(r.id * 31 + i), b = Integer.toString(r.key), c = Double.toString(r.value + i * 0.25);
+                        String x = Long.toHexString(r.id + i);
+                        h += Long.parseLong(a) + Integer.parseInt(b) + (long) (Double.parseDouble(c) * 100) + Long.parseLong(x, 16);
+                    }
+                    return h;
+                };
+            case "json":
+                // Structured parsing: the row as a JSON object, parsed field by field into a map, then typed values.
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        String js = "{\"id\":" + r.id + ",\"key\":" + r.key + ",\"value\":" + r.value + ",\"seq\":" + i
+                                + ",\"text\":\"" + r.text + "\"}";
+                        java.util.HashMap<String, String> m = new java.util.HashMap<>();
+                        int p = 1;
+                        while (p < js.length() - 1) {
+                            int k0 = js.indexOf('"', p);
+                            if (k0 < 0) break;
+                            int k1 = js.indexOf('"', k0 + 1), colon = js.indexOf(':', k1), end;
+                            String v;
+                            if (js.charAt(colon + 1) == '"') {
+                                end = js.indexOf('"', colon + 2);
+                                v = js.substring(colon + 2, end);
+                                end++;
+                            } else {
+                                end = js.indexOf(',', colon);
+                                if (end < 0) end = js.length() - 1;
+                                v = js.substring(colon + 1, end);
+                            }
+                            m.put(js.substring(k0 + 1, k1), v);
+                            p = end + 1;
+                        }
+                        h += Long.parseLong(m.get("id")) + Integer.parseInt(m.get("key")) + (long) Double.parseDouble(m.get("value"))
+                                + Integer.parseInt(m.get("seq")) + m.get("text").length();
+                    }
+                    return h;
+                };
+            case "hash":
+                // Cryptographic hash of the text (SHA-256): heavy library CPU per byte.
+                return r -> {
+                    long h = 0;
+                    try {
+                        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                        byte[] bytes = r.text.getBytes(StandardCharsets.UTF_8);
+                        for (int i = 0; i < n; i++) {
+                            md.update(bytes);
+                            md.update((byte) i);
+                            byte[] d = md.digest();
+                            h += d[0] + (d[1] << 8) + (d[2] << 16);
+                        }
+                    } catch (java.security.NoSuchAlgorithmException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    return h;
+                };
+            case "format":
+                // String formatting with widths and precision (String.format: slow, parses the format every call).
+                return r -> {
+                    long h = 0;
+                    for (int i = 0; i < n; i++) {
+                        h += String.format("%08d|%5d|%12.3f|%-10s|%d", r.id, r.key, r.value,
+                                r.text.length() > 10 ? r.text.substring(0, 10) : r.text, i).hashCode();
+                    }
+                    return h;
+                };
+            case "editdist":
+                // Edit distance between the text and a word: nested loops, cost = text length x word length.
+                return r -> {
+                    long h = 0;
+                    final String target = "costmodelwayang";
+                    final int tl = target.length();
+                    String t = r.text;
+                    for (int i = 0; i < n; i++) {
+                        int[] prev = new int[tl + 1], cur = new int[tl + 1];
+                        for (int j = 0; j <= tl; j++) prev[j] = j;
+                        for (int a = 1; a <= t.length(); a++) {
+                            cur[0] = a;
+                            char ca = t.charAt(a - 1);
+                            for (int b = 1; b <= tl; b++) {
+                                int cost = ca == target.charAt((b - 1 + i) % tl) ? 0 : 1;
+                                cur[b] = Math.min(Math.min(cur[b - 1] + 1, prev[b] + 1), prev[b - 1] + cost);
+                            }
+                            int[] tmp = prev;
+                            prev = cur;
+                            cur = tmp;
+                        }
+                        h += prev[tl];
+                    }
+                    return h;
+                };
+            case "accum":
+                // Complex addition: digit sums and alternating-sign weighted sums over the text (a loop per row).
+                return r -> {
+                    long h = 0;
+                    double s = 0;
+                    for (int i = 0; i < n; i++) {
+                        for (long x = r.id + i; x > 0; x /= 10) h += x % 10;
+                        for (int k = 0; k < r.text.length(); k++) {
+                            s += (r.text.charAt(k) - 'a') * (k % 2 == 0 ? 1.5 : -0.5) + r.value * 1e-6;
+                        }
+                        h += (long) s + r.key;
                     }
                     return h;
                 };

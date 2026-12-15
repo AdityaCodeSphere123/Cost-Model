@@ -146,6 +146,9 @@ if "$HERE/run-k8s.sh" --check --out "$OUT/spark" >"$OUT/spark.txt" 2>&1; then
   ok "Spark driver + executor pods, shuffle, pod cgroups, self-test, validation"
 else
   echo "        ---- last lines of run-k8s.sh:"; tail -25 "$OUT/spark.txt" | sed 's/^/        /'
+  for f in "$OUT"/spark/check/spark/run.log "$OUT"/spark/check/selftest/run.log; do
+    [[ -s "$f" ]] && { echo "        ---- error in $f:"; grep -vE '^\s*at |^\s*\.\.\. [0-9]+ more' "$f" | grep -iE 'exception|error|caused by|FAILED' | tail -12 | sed 's/^/        /'; }
+  done
   for f in "$OUT"/spark/check/*-runner.log; do
     [[ -s "$f" ]] && { echo "        ---- last lines of $f:"; grep -vE '^\s*at ' "$f" | tail -25 | sed 's/^/        /'; }
   done

@@ -132,6 +132,56 @@ ALLOC_CPU=$(k get nodes -o jsonpath='{.items[0].status.allocatable.cpu}')
 case "$ALLOC_CPU" in *m) ALLOC_CPU=$(( ${ALLOC_CPU%m} / 1000 )) ;; esac
 k get namespace "$NAMESPACE" >/dev/null 2>&1 || k create namespace "$NAMESPACE" >/dev/null || fail "could not create namespace $NAMESPACE"
 k auth can-i create pods -n "$NAMESPACE" >/dev/null 2>&1 || fail "this kubeconfig may not create pods in namespace $NAMESPACE"
+# The Spark driver's own login: a service-account token for this namespace. k3s gives the user a client certificate
+# with an EC key, which Spark's Kubernetes client (fabric8) can only read with BouncyCastle on the classpath; a token
+# needs nothing extra and works offline. kubectl in this script keeps the user's kubeconfig.
+DRIVER_KUBECONFIG="$OUT/driver-kubeconfig"
+k apply -n "$NAMESPACE" -f - >/dev/null <<EOF || fail "could not create the service account for the Spark driver"
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: wayangprof-driver}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: wayangprof-driver}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, configmaps, persistentvolumeclaims, secrets]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: wayangprof-driver}
+subjects: [{kind: ServiceAccount, name: wayangprof-driver, namespace: $NAMESPACE}]
+roleRef: {kind: Role, name: wayangprof-driver, apiGroup: rbac.authorization.k8s.io}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: wayangprof-driver-token
+  annotations: {kubernetes.io/service-account.name: wayangprof-driver}
+type: kubernetes.io/service-account-token
+EOF
+TOKEN=""
+for _ in $(seq 1 30); do
+  TOKEN=$(k get secret wayangprof-driver-token -n "$NAMESPACE" -o jsonpath='{.data.token}' 2>/dev/null | base64 -d 2>/dev/null)
+  [[ -n "$TOKEN" ]] && break; sleep 1
+done
+[[ -n "$TOKEN" ]] || fail "the service-account token for the Spark driver was not issued"
+CA=$(k config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+[[ -n "$CA" ]] || fail "no certificate-authority-data in the kubeconfig"
+( umask 077; cat >"$DRIVER_KUBECONFIG" <<EOF
+apiVersion: v1
+kind: Config
+clusters: [{name: local, cluster: {server: "$API", certificate-authority-data: "$CA"}}]
+users: [{name: wayangprof-driver, user: {token: "$TOKEN"}}]
+contexts: [{name: wayangprof, context: {cluster: local, user: wayangprof-driver, namespace: "$NAMESPACE"}}]
+current-context: wayangprof
+EOF
+)
+unset TOKEN
+KUBECONFIG="$DRIVER_KUBECONFIG" $KUBECTL auth can-i create pods -n "$NAMESPACE" >/dev/null 2>&1 \
+  || fail "the Spark driver's service account may not create pods (kubeconfig $DRIVER_KUBECONFIG)"
 [[ -n "$IMAGE" ]] || IMAGE=$(cat "$HERE/k8s/image.txt" 2>/dev/null || true)
 [[ -n "$IMAGE" ]] || fail "no executor image: run ./k8s/build-image.sh (or pass --image)"
 ls "$HERE"/k8s/driver-jars/spark-kubernetes_*.jar >/dev/null 2>&1 || fail "k8s/driver-jars/ is missing: run ./k8s/build-image.sh"
@@ -239,7 +289,7 @@ trap 'exit 130' INT TERM
 
 run_chunk() {  # list-file out-dir hours tag
   local list="$1" out="$2" hours="$3" tag="$4"
-  JAVA_PREFIX="taskset -c $DRIVER_CPUS" "$REPO/spark-profiler/run-profiling.sh" --config-list "$list" --hours "$hours" \
+  KUBECONFIG="$DRIVER_KUBECONFIG" JAVA_PREFIX="taskset -c $DRIVER_CPUS" "$REPO/spark-profiler/run-profiling.sh" --config-list "$list" --hours "$hours" \
     --warmup "$WARMUP" --reps "$REPS" --out "$out" --data-dir "$OUT/data" --ephemeral-inputs --no-analyze \
     --tag "$tag" --timeout 1800 --master "$MASTER" --executor-memory "${EXEC_MEM_GB}g" >>"$out-runner.log" 2>&1
 }

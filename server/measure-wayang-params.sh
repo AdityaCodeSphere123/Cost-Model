@@ -26,7 +26,7 @@ top_mhz() {  # average of the n fastest CPUs (the busy ones)
   awk -F: '/^cpu MHz/{print $2+0}' /proc/cpuinfo | sort -n | tail -"$1" | awk '{s+=$1} END{printf "%.0f", s/NR}'
 }
 load() {  # load <n> : n busy loops, prints their pids
-  for ((i=0;i<$1;i++)); do ( while :; do :; done ) & echo $!; done
+  for ((i=0;i<$1;i++)); do ( while :; do :; done ) >/dev/null 2>&1 </dev/null & echo $!; done
 }
 stop_load() { kill $1 2>/dev/null; wait 2>/dev/null; sleep 2; }
 
@@ -109,7 +109,7 @@ echo
 echo "== wayang.properties for this machine"
 echo "$BLOCK"
 if [[ -n "$PROPS_OUT" ]]; then
-  if [[ -z "$ONE" || -z "$HALF" || "$WARM" == "?" ]]; then
+  if [[ -z "$ONE" || -z "$HALF" || -z "$WARM" || "$WARM" == "?" ]]; then
     echo "NOT written to $PROPS_OUT: a value could not be measured"; exit 1
   fi
   echo "$BLOCK" >"$PROPS_OUT" && echo "written to $PROPS_OUT"

@@ -57,7 +57,8 @@ import java.util.StringJoiner;
  * <p>Result:</p>
  * <ul>
  *   <li>{@link Kind#TRIVIAL}: no loops and only cheap calls (field access, arithmetic, boxing, small objects).
- *       Its cost is a few ns per row and is estimated from the instruction count; no profiling.</li>
+ *       Its cost is a few tens of ns per row. Profiled once; the result is reused for the same code on any input.
+ *       If its input cannot be sampled, the cost is estimated from the instruction and allocation counts.</li>
  *   <li>{@link Kind#FIXED}: no loops and nothing whose cost depends on the data, but not trivial (other library
  *       calls, long code). Profiled once; the result is reused for the same code on any input.</li>
  *   <li>{@link Kind#DATA_DEPENDENT}: loops, or calls whose cost grows with the data (strings, parsing, regex,
@@ -75,10 +76,12 @@ public final class UdfStaticAnalysis {
     static final int MAX_METHODS = 200;
     static final int MAX_DEPTH = 12;
     static final int TRIVIAL_MAX_INSTRUCTIONS = 300;
-    private static final double[] TRIVIAL_FIT = {1.9, 0.05, 2.4};
+    private static final double[] TRIVIAL_FIT = {16.3, 0.11, 15.2};
 
     /** Static cost of a trivial function, in the probe's units (ns per call, fastest round after JIT). */
-    // Fitted to the probe on the 7 trivial UDFs of TPC-H Q1 and Q3 that can be sampled (2.5-21 ns per call).
+    // Fallback only (a trivial function is profiled when its input can be sampled). Fitted (least squares, weighted by
+    // configs) to the probe on the 150 trivial functions of the server data (Xeon Silver 4314, 2.7 GHz, Dec 2026):
+    // median error 1.75x. The earlier fit on 7 TPC-H UDFs measured on a laptop was 5x too low on the server.
     static final double TRIVIAL_BASE_NS = TRIVIAL_FIT[0];
     static final double TRIVIAL_NS_PER_INSTRUCTION = TRIVIAL_FIT[1];
     static final double TRIVIAL_NS_PER_ALLOCATION = TRIVIAL_FIT[2];
@@ -605,8 +608,9 @@ public final class UdfStaticAnalysis {
             case "java/lang/Short": case "java/lang/Byte": case "java/lang/Boolean":
                 if (stringArg) return Call.PARSE;                           // parseX(String), valueOf(String)
                 return name.equals("toString") ? Call.STRING_BUILD : Call.CHEAP;
-            case "java/lang/Character": case "java/lang/Math": case "java/lang/StrictMath": case "java/lang/Number":
-            case "java/lang/Enum":
+            case "java/lang/Math": case "java/lang/StrictMath":
+                return isCheapMath(name) ? Call.CHEAP : Call.LIBRARY;   // log, exp, pow, sin, ...: tens of ns each
+            case "java/lang/Character": case "java/lang/Number": case "java/lang/Enum":
                 return Call.CHEAP;
             case "java/lang/StringBuilder": case "java/lang/StringBuffer":
                 return Call.STRING_BUILD;
@@ -629,14 +633,29 @@ public final class UdfStaticAnalysis {
         return Call.LIBRARY;
     }
 
+    /** Math methods that compile to a few machine instructions (sqrt is a CPU instruction too). */
+    static boolean isCheapMath(String name) {
+        switch (name) {
+            case "abs": case "max": case "min": case "sqrt": case "floor": case "ceil": case "rint": case "round":
+            case "signum": case "copySign": case "floorDiv": case "floorMod": case "addExact": case "subtractExact":
+            case "multiplyExact": case "negateExact": case "incrementExact": case "decrementExact": case "toIntExact":
+            case "fma": case "ulp": case "getExponent": case "nextUp": case "nextDown": case "toRadians":
+            case "toDegrees": case "absExact": case "multiplyHigh": case "clamp":
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static Call scala(String owner, String name) {
         if (owner.equals("scala/runtime/BoxesRunTime")) {
             return name.startsWith("boxTo") || name.startsWith("unboxTo") ? Call.CHEAP : Call.SCAN;
         }
         if (owner.matches("scala/Tuple\\d+.*") || owner.matches("scala/runtime/\\w*Ref") || owner.equals("scala/runtime/Statics")
-                || owner.equals("scala/Product") || owner.startsWith("scala/math/package")) {
+                || owner.equals("scala/Product")) {
             return Call.CHEAP;
         }
+        if (owner.startsWith("scala/math/package")) return isCheapMath(name) ? Call.CHEAP : Call.LIBRARY;
         if (owner.startsWith("scala/collection/immutable/StringOps") || owner.startsWith("scala/collection/StringOps")) {
             return Call.SCAN;
         }

@@ -80,6 +80,16 @@ MAX_STEAL = 0.02
 # per target instead of reading noise as a real (or negative) cost.
 SIGNAL_METRICS = ["wall_exec_ns", "process_cpu_exec_ns", "os_cycles", "os_energy_nj"]
 
+# The union baseline runs its two inputs as two Spark jobs, one after the other (Wayang only optimizes connected
+# plans), while the union plan reads both in one job, in parallel. The difference of wall-time-like metrics is then
+# job overhead and lost parallelism, not the union's cost (always negative, -10..-270 ms on Kubernetes). When the
+# baseline run has more Spark jobs than the operator run, these metrics are left empty (pairs.csv and
+# operator_costs.csv; raw.csv keeps the runs). Task-level metrics (task_cpu_ns, task_run_ms, shuffle, records) are
+# summed over tasks and stay valid. Column baseline_jobs_differ = 1 marks such configs. (An operator plan with more
+# jobs than its baseline is real: sort runs a sampling job for its range partitioner.)
+JOB_SENSITIVE_PREFIXES = ("wall_", "process_cpu", "driver_thread_cpu", "executors_cgroup_cpu", "executors_cgroup_throttled",
+                          "executors_cgroup_nr_throttled", "executors_process_cpu", "os_")
+
 
 def signal(values):
     """(ok, signal_to_noise) of a list of per-pair differences, as strings for the CSV."""
@@ -174,22 +184,26 @@ def main():
         if "0" in (o.get("spark_listener_drained"), b.get("spark_listener_drained")):
             undrained += 1  # Spark's task metrics of one run were incomplete
             continue
+        jo, jb = num(o.get("spark_jobs")), num(b.get("spark_jobs"))
+        jobs_differ = jo is not None and jb is not None and jb > jo   # more jobs in the operator plan (sort's sampling job) is real cost
         delta = {}
         for c in metric_cols:
             x, y = num(o.get(c)), num(b.get(c))
-            delta[c] = None if x is None or y is None else x - y
+            delta[c] = None if x is None or y is None or (jobs_differ and c.startswith(JOB_SENSITIVE_PREFIXES)) else x - y
         rec = {c: o.get(c, "") for c in id_cols}
         rec["run_id"] = run_id
         rec["pair"] = pair
         for c in OPERATOR_SIDE:
             rec[c] = o.get(c, "")
         rec["baseline_out_rows"] = b.get("out_rows", "")
+        rec["baseline_jobs_differ"] = int(jobs_differ)
         rec.update({c: fmt(v) for c, v in delta.items()})
         rec.update(run_checks.pair_flags(o, b))
         pair_rows.append(rec)
         if rec["disturbed"] == "1" and not args.keep_disturbed:
             n_disturbed[o["config_id"]] += 1  # kept in pairs.csv (flagged), left out of the per-config medians
             continue
+        delta["_jobs_differ"] = jobs_differ
         by_config[o["config_id"]].append((o, b, delta))
 
     # pairs.csv
@@ -201,6 +215,7 @@ def main():
         rec = {c: o0.get(c, "") for c in id_cols}
         rec["n_pairs"] = len(items)
         rec["n_pairs_disturbed"] = n_disturbed.get(cid, 0)
+        rec["baseline_jobs_differ"] = int(any(d.get("_jobs_differ") for _, _, d in items))
         for c in OPERATOR_SIDE:
             vals = [num(o.get(c)) for o, _, _ in items]
             vals = [v for v in vals if v is not None]
@@ -241,7 +256,7 @@ def main():
                           num(r.get("sel")) or 0, num(r.get("words")) or 0)
     cost_rows.sort(key=sort_key)
     base_rows.sort(key=sort_key)
-    cost_header = id_cols + ["n_pairs", "n_pairs_disturbed"] + OPERATOR_SIDE + ["cpu_signal_ok", "cpu_signal_to_noise"] + \
+    cost_header = id_cols + ["n_pairs", "n_pairs_disturbed", "baseline_jobs_differ"] + OPERATOR_SIDE + ["cpu_signal_ok", "cpu_signal_to_noise"] + \
         [x for c in SIGNAL_METRICS for x in (c + "_signal_ok", c + "_signal_to_noise")]
     for c in metric_cols:
         cost_header += [c, c + "_iqr", c + "_se"]
@@ -252,7 +267,7 @@ def main():
         cfg = by_id.get(p["config_id"], {})
         for k in flags:
             p[k] = cfg.get(k, "")
-    pair_header = id_cols + ["run_id", "pair"] + OPERATOR_SIDE + ["baseline_out_rows"] + run_checks.PAIR_COLS + metric_cols + flags
+    pair_header = id_cols + ["run_id", "pair"] + OPERATOR_SIDE + ["baseline_out_rows", "baseline_jobs_differ"] + run_checks.PAIR_COLS + metric_cols + flags
     write_csv(os.path.join(out_dir, "pairs.csv"), pair_header, pair_rows)
     write_csv(os.path.join(out_dir, "baseline_costs.csv"), id_cols + ["n_runs", "out_rows"] + metric_cols, base_rows)
 

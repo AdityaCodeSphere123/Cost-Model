@@ -364,6 +364,14 @@ for s in $SHAPES; do
   [[ -s "$OUT/lists/$s.list" ]] || grep -F ":$s|" "$OUT/k8s.list" >"$OUT/lists/$s.list"
   [[ -s "$OUT/lists/$s.list" ]] || fail "shape $s is not in $OUT/k8s.list (use the same --shapes as before, or a new --out)"
 done
+# New data configs run on SHAPES_PER_CONFIG shapes instead of all (more different data configs in the same time).
+# Once per run folder; configs already started keep all shapes (thin_shapes.py).
+SHAPES_PER_CONFIG=${SHAPES_PER_CONFIG:-3}
+if [[ -z "$GIVEN_LIST" && ! -e "$OUT/.thin_shapes" ]] && (( $(wc -w <<<"$SHAPES") > SHAPES_PER_CONFIG )); then
+  msg=$("$PYTHON" "$HERE/thin_shapes.py" "$OUT/k8s.list" "$OUT/lists" "$OUT/spark-k8s/.done_ids" "$SHAPES_PER_CONFIG") \
+    || fail "thin_shapes.py failed"
+  say "$msg"; echo "$SHAPES_PER_CONFIG" >"$OUT/.thin_shapes"
+fi
 EXEC_MEM_FILE="$OUT/.executor_memory_gb"
 if [[ -s "$EXEC_MEM_FILE" && "$(cat "$EXEC_MEM_FILE")" != "$EXEC_MEM_GB" ]]; then
   say "executor heap kept at $(cat "$EXEC_MEM_FILE")g (the value this run started with), not ${EXEC_MEM_GB}g"

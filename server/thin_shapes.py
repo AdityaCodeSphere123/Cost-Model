@@ -6,7 +6,8 @@
 With every data config on all 7 shapes, few different data configs are measured. Here each one gets K shapes, drawn at
 random so that all shapes and all shape combinations are used equally often. Data configs already started (done on at
 least one shape) stay on all shapes: they are the fully crossed part that shows how an operator scales with the shape.
-Nothing is dropped: the remaining (data config, shape) pairs follow at the end of each list.
+Operators that cost next to nothing on Spark (count, union, globalreduce: within the noise in 86-100% of 417 configs)
+get one shape. Nothing is dropped: the remaining (data config, shape) pairs follow at the end of each list.
 """
 import itertools
 import os
@@ -14,6 +15,8 @@ import random
 import sys
 
 from next_chunk import config_id
+
+NEARLY_FREE = {"count", "union", "globalreduce"}
 
 
 def main():
@@ -39,6 +42,8 @@ def main():
                 pool = list(itertools.combinations(shapes, min(k, len(shapes))))
                 rng.shuffle(pool)
             pick = pool.pop()
+            if data.split("|")[0].split(":")[0] in NEARLY_FREE:
+                pick = (rng.choice(pick),)
         for s, line in by.items():
             (first if s in pick else rest)[s].append(line)
     for s in shapes:
@@ -47,7 +52,7 @@ def main():
             f.write("\n".join(first[s] + rest[s]) + "\n")
         os.replace(tmp, os.path.join(lists_dir, f"{s}.list"))
     print(f"{len(started)} started data configs stay on all {len(shapes)} shapes, "
-          f"{len(configs) - len(started)} new ones run on {k} shapes first")
+          f"{len(configs) - len(started)} new ones run on {k} shapes first (nearly free operators on 1)")
 
 
 if __name__ == "__main__":

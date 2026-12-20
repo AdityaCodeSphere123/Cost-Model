@@ -76,12 +76,11 @@ public final class UdfStaticAnalysis {
     static final int MAX_METHODS = 200;
     static final int MAX_DEPTH = 12;
     static final int TRIVIAL_MAX_INSTRUCTIONS = 300;
-    private static final double[] TRIVIAL_FIT = {16.3, 0.11, 15.2};
+    private static final double[] TRIVIAL_FIT = {1.9, 0.05, 2.4};
 
     /** Static cost of a trivial function, in the probe's units (ns per call, fastest round after JIT). */
-    // Fallback only (a trivial function is profiled when its input can be sampled). Fitted (least squares, weighted by
-    // configs) to the probe on the 150 trivial functions of the server data (Xeon Silver 4314, 2.7 GHz, Dec 2026):
-    // median error 1.75x. The earlier fit on 7 TPC-H UDFs measured on a laptop was 5x too low on the server.
+    // Fallback only (a trivial function is profiled when its input can be sampled). Fitted to the probe on the 7
+    // trivial UDFs of TPC-H Q1 and Q3 that can be sampled (2.5-21 ns per call, on a laptop).
     static final double TRIVIAL_BASE_NS = TRIVIAL_FIT[0];
     static final double TRIVIAL_NS_PER_INSTRUCTION = TRIVIAL_FIT[1];
     static final double TRIVIAL_NS_PER_ALLOCATION = TRIVIAL_FIT[2];

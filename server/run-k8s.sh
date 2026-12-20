@@ -36,7 +36,7 @@ WARMUP=2
 REPS=5
 MAX_REPS=15
 SEED=1
-COUNT=3000
+COUNT=10000
 OUT="$REPO/collect/lanes/k8s"
 CHECK=0
 SHAPES=""
@@ -359,6 +359,20 @@ if [[ -n "$GIVEN_LIST" && ! -s "$OUT/k8s.list" ]]; then
 elif [[ ! -s "$OUT/k8s.list" ]]; then
   "$PYTHON" "$HERE/sweep.py" --platform spark-k8s --shapes "$SHAPES" --driver-heap "$DRIVER_HEAP" \
     --executor-memory-gb "$EXEC_MEM_GB" --count "$COUNT" --seed "$SEED" >"$OUT/k8s.list" 2>>"$LOG" || fail "sweep.py failed"
+fi
+# A longer list than the one this run folder started with (COUNT raised): add the new data configs at the end. The
+# sweep is deterministic, so the old list must be exactly the start of the new one; otherwise the old one is kept.
+if [[ -z "$GIVEN_LIST" ]] && (( $(wc -l <"$OUT/k8s.list") < COUNT * $(wc -w <<<"$SHAPES") )) && [[ "$(cat "$OUT/.list_count" 2>/dev/null)" != "$COUNT" ]]; then
+  n_old=$(wc -l <"$OUT/k8s.list")
+  if "$PYTHON" "$HERE/sweep.py" --platform spark-k8s --shapes "$SHAPES" --driver-heap "$DRIVER_HEAP" \
+       --executor-memory-gb "$EXEC_MEM_GB" --count "$COUNT" --seed "$SEED" >"$OUT/k8s.list.new" 2>>"$LOG" \
+     && (( $(wc -l <"$OUT/k8s.list.new") > n_old )) && head -n "$n_old" "$OUT/k8s.list.new" | cmp -s - "$OUT/k8s.list"; then
+    mv "$OUT/k8s.list.new" "$OUT/k8s.list"; rm -f "$OUT"/lists/*.list "$OUT/.thin_shapes"
+    say "config list extended: $((n_old)) -> $(wc -l <"$OUT/k8s.list" | tr -d ' ') entries"
+  else
+    rm -f "$OUT/k8s.list.new"; say "config list not extended (other settings than before): the old list is kept"
+  fi
+  echo "$COUNT" >"$OUT/.list_count"
 fi
 for s in $SHAPES; do
   [[ -s "$OUT/lists/$s.list" ]] || grep -F ":$s|" "$OUT/k8s.list" >"$OUT/lists/$s.list"

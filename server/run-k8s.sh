@@ -18,6 +18,8 @@
 #   - shapes take turns in chunks, so a run that stops early still covers every shape evenly;
 #   - a config checks that it really got N pods (else exit 75: retried later, not recorded);
 #   - spark.shuffle.readHostLocalDisk=false: shuffle between pods counts as network bytes.
+#   - spark.rpc.message.maxSize=1024 (MB, default 128): a collection source is sent inside the tasks, and Wayang splits
+#     it into only 2 x (CPUs per pod) partitions, so a large collection exceeds the default and the job fails.
 #
 # Pods see the host's files at the same paths (hostPath volumes): Wayang's jars, the profiler classes, the input
 # files and the sink. They run as the host user, so the files they write belong to that user, and the driver can
@@ -273,6 +275,7 @@ SPARK_K8S=(
   -Dspark.driver.port="$DRIVER_PORT"
   -Dspark.driver.blockManager.port="$((DRIVER_PORT + 1))"
   -Dspark.shuffle.readHostLocalDisk=false
+  -Dspark.rpc.message.maxSize=1024
 )
 i=0
 for m in $MOUNTS; do
@@ -367,6 +370,13 @@ if [[ -s "$EXEC_MEM_FILE" && "$(cat "$EXEC_MEM_FILE")" != "$EXEC_MEM_GB" ]]; the
   EXEC_MEM_GB=$(cat "$EXEC_MEM_FILE")
 fi
 echo "$EXEC_MEM_GB" >"$EXEC_MEM_FILE"
+
+# Once per run folder: collections that failed on the old 128 MB message limit (logged as timeouts) are tried again.
+if [[ -s "$OUT/spark-k8s/run.log" && ! -e "$OUT/.rpc_retry" ]]; then
+  say "retrying $(grep -c '^FAILED .*|collection|.*(timeout' "$OUT/spark-k8s/run.log") collection configs that failed on the 128 MB message limit"
+  sed -i.bak '/^FAILED .*|collection|.*(timeout/s/^FAILED /OLD-FAILED /' "$OUT/spark-k8s/run.log" && rm -f "$OUT/spark-k8s/run.log.bak"
+fi
+touch "$OUT/.rpc_retry"
 
 say "start: $HOURS h, chunks of $CHUNK configs per shape, $WARMUP warm-up + $REPS pairs per config"
 START=$(date +%s)

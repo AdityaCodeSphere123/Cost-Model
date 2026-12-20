@@ -2353,6 +2353,13 @@ public final class SparkOperatorProfiler {
     // ------------------------------------------------------------------------------------------
 
     public static void main(String[] args) throws Exception {
+        // Spark leaves non-daemon threads behind: without this, a failed job would keep the JVM alive until the
+        // runner's time limit (30 min) and be logged as a timeout.
+        Thread.currentThread().setUncaughtExceptionHandler((t, e) -> {
+            System.err.print("Exception in thread \"" + t.getName() + "\" ");
+            e.printStackTrace();
+            System.exit(1);
+        });
         Cfg c = parseArgs(args);
         if (!TMX.isThreadCpuTimeSupported() || !TMX.isThreadAllocatedMemorySupported()) {
             throw new IllegalStateException("This JVM cannot measure thread CPU time or allocation.");

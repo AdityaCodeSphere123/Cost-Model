@@ -209,6 +209,7 @@ def main():
         for c in OPERATOR_SIDE:
             rec[c] = o.get(c, "")
         rec["baseline_out_rows"] = b.get("out_rows", "")
+        rec["wayang_est_op_time_ms"] = run_checks.own_estimate_ms(o, b, "spark_execution_operator")
         rec["baseline_jobs_differ"] = int(jobs_differ)
         rec.update({c: fmt(v) for c, v in delta.items()})
         rec.update(run_checks.pair_flags(o, b))
@@ -228,6 +229,7 @@ def main():
         rec = {c: o0.get(c, "") for c in id_cols}
         rec["n_pairs"] = len(items)
         rec["n_pairs_disturbed"] = n_disturbed.get(cid, 0)
+        rec["wayang_est_op_time_ms"] = run_checks.own_estimate_ms(o0, items[0][1], "spark_execution_operator")
         rec["baseline_jobs_differ"] = int(any(d.get("_jobs_differ") for _, _, d in items))
         for c in OPERATOR_SIDE:
             vals = [num(o.get(c)) for o, _, _ in items]
@@ -269,7 +271,7 @@ def main():
                           num(r.get("sel")) or 0, num(r.get("words")) or 0)
     cost_rows.sort(key=sort_key)
     base_rows.sort(key=sort_key)
-    cost_header = id_cols + ["n_pairs", "n_pairs_disturbed", "baseline_jobs_differ"] + OPERATOR_SIDE + ["cpu_signal_ok", "cpu_signal_to_noise"] + \
+    cost_header = id_cols + ["n_pairs", "n_pairs_disturbed", "baseline_jobs_differ", "wayang_est_op_time_ms"] + OPERATOR_SIDE + ["cpu_signal_ok", "cpu_signal_to_noise"] + \
         [x for c in SIGNAL_METRICS for x in (c + "_signal_ok", c + "_signal_to_noise")]
     for c in metric_cols:
         cost_header += [c, c + "_iqr", c + "_se"]
@@ -280,7 +282,7 @@ def main():
         cfg = by_id.get(p["config_id"], {})
         for k in flags:
             p[k] = cfg.get(k, "")
-    pair_header = id_cols + ["run_id", "pair"] + OPERATOR_SIDE + ["baseline_out_rows", "baseline_jobs_differ"] + run_checks.PAIR_COLS + metric_cols + flags
+    pair_header = id_cols + ["run_id", "pair"] + OPERATOR_SIDE + ["baseline_out_rows", "baseline_jobs_differ", "wayang_est_op_time_ms"] + run_checks.PAIR_COLS + metric_cols + flags
     write_csv(os.path.join(out_dir, "pairs.csv"), pair_header, pair_rows)
     write_csv(os.path.join(out_dir, "baseline_costs.csv"), id_cols + ["n_runs", "out_rows"] + metric_cols, base_rows)
 

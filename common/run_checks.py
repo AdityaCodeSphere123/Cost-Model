@@ -240,3 +240,27 @@ def summary(rows):
     return (f"runs {n}: low clock {c0} of {cj} judged"
             + (f" (median {statistics.median(med):.2f} GHz)" if med else "")
             + f", other processes busy {q0} of {qj} judged")
+
+
+def own_estimate_ms(o, b, exec_col):
+    """Wayang's estimate (ms, geometric mean of its range) for the measured operator alone, from wayang_est_breakdown.
+
+    The wayang_est_* differences (operator plan - baseline plan) also contain the change of the sink's estimate: the
+    sink gets fewer rows after a count or filter, and is replaced for a text sink. Wayang rates the Spark profiler's
+    counting sink as expensive as a count, so those differences can even be negative. "" if it cannot be read."""
+    lines = [x.strip() for x in (o.get("wayang_est_breakdown") or "").split("|") if x.strip()]
+    for x in (b.get("wayang_est_breakdown") or "").split("|"):
+        if x.strip() in lines:
+            lines.remove(x.strip())           # in both plans: source, parse map
+    name = o.get(exec_col) or ""
+    own = [x for x in lines if x.split(" ")[0] == name]
+    if len(own) != 1:
+        return ""
+    ms = own[0].rsplit(" ms=", 1)
+    if len(ms) != 2:
+        return ""
+    try:
+        v = [float(x) for x in ms[1].split("..")]
+    except ValueError:
+        return ""
+    return round((v[0] * v[-1]) ** 0.5, 3)

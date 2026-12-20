@@ -33,6 +33,13 @@ def check_file(path):
         print(f"{path}: no rows")
         return True
     spark = "spark_execution_operator" in rows[0]
+    # An executor pod that died during a run: analyze.py drops these pairs, so they are no error in the dataset.
+    n_before = len(rows)
+    lost = [r for r in rows if r.get("deploy_mode") == "kubernetes-client" and r.get("os_probe") == "linux-procfs"
+            and (num(r.get("executors_used")) > num(r.get("executors")) or r.get("executors_cgroup_cpu_ns", "") == "")]
+    if len(lost) <= 0.01 * n_before:      # more than that is a broken set-up: let the checks below fail
+        gone = set(map(id, lost))
+        rows = [r for r in rows if id(r) not in gone]
     name = "spark" if spark else "java"
     results = []  # (level, description, failing, total)
 
@@ -40,6 +47,8 @@ def check_file(path):
         n_bad = sum(1 for r in rs if bad(r))
         results.append((level, desc, n_bad, len(rs)))
 
+    if lost:
+        results.append(("WARN", "kubernetes: executor pod lost during the run (pair dropped by analyze.py)", len(lost), n_before))
     f = num
     check("ERROR", "no first-row marker (wall_exec_ns empty)", rows, lambda r: r.get("wall_exec_ns", "") == "")
     check("ERROR", "wall_exec_ns > wall_total_ns", rows, lambda r: f(r["wall_exec_ns"]) > f(r["wall_total_ns"]))

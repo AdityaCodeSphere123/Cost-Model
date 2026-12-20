@@ -353,6 +353,8 @@ CP="$BUILD:$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*"
 
 # The UDF cost probe is compiled from Wayang's source, so the profiler measures functions exactly as the optimizer
 # does (and works with a distribution built before the probe existed). $BUILD comes first on the classpath.
+# common/java/ has the current copies of both files (the Wayang checkout on a server can be older).
+[[ -n "${UDF_PROBE_SRC:-}" || ! -f "$HERE/../common/java/UdfCostProbe.java" ]] || UDF_PROBE_SRC="$HERE/../common/java/UdfCostProbe.java"
 UDF_PROBE_SRC="${UDF_PROBE_SRC:-${WAYANG_SRC:-$HERE/../../wayang}/wayang-commons/wayang-core/src/main/java/org/apache/wayang/core/optimizer/costs/learned/UdfCostProbe.java}"
 [[ -f "$UDF_PROBE_SRC" ]] || { echo "UdfCostProbe.java not found at $UDF_PROBE_SRC (set UDF_PROBE_SRC)"; exit 1; }
 # The static UDF analysis (UdfStaticAnalysis, reads a function's bytecode) is compiled in the same way. It is newer

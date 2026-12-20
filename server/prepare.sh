@@ -191,7 +191,8 @@ fi
 JAVAC="$JAVA_HOME/bin/javac"
 WCP="$WAYANG_HOME/jars/*:$WAYANG_HOME/libs/*"
 SPARK_CP="${SPARK_JARS:-$(cat "$CM/spark-profiler/build/spark-classpath.txt" 2>/dev/null)}"
-UDF_PROBE_SRC="${WAYANG_SRC:-$CM/../wayang}/wayang-commons/wayang-core/src/main/java/org/apache/wayang/core/optimizer/costs/learned/UdfCostProbe.java"
+UDF_PROBE_SRC="$CM/common/java/UdfCostProbe.java"   # the current copies; Wayang's checkout can be older
+[[ -f "$UDF_PROBE_SRC" ]] || UDF_PROBE_SRC="${WAYANG_SRC:-$CM/../wayang}/wayang-commons/wayang-core/src/main/java/org/apache/wayang/core/optimizer/costs/learned/UdfCostProbe.java"
 [[ -f "$UDF_PROBE_SRC" ]] || fail "UdfCostProbe.java not found at $UDF_PROBE_SRC (rebuild the bundle with make-bundle.sh)"
 UDF_STATIC_SRC="$(dirname "$UDF_PROBE_SRC")/UdfStaticAnalysis.java"
 [[ -f "$UDF_STATIC_SRC" ]] || UDF_STATIC_SRC="$CM/common/java/UdfStaticAnalysis.java"

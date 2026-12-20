@@ -403,6 +403,9 @@ _merge_all() {
   local p a raws=()
   for p in java spark spark-k8s; do
     [[ -s "$RUN/data/$p/raw.csv" ]] || continue
+    if [[ -s "$RUN/udf_reprobe.csv" ]]; then   # UDF costs measured again (reprobe_udfs.py)
+      "$PYTHON" "$HERE/reprobe_udfs.py" apply "$RUN/data/$p/raw.csv" "$RUN/udf_reprobe.csv" 2>&1 | tee -a "$LOG"
+    fi
     a="$CM/$p-profiler/analyze.py"; [[ $p == spark-k8s ]] && a="$CM/spark-profiler/analyze.py"
     "$PYTHON" "$a" "$RUN/data/$p/raw.csv" --out "$RUN/data/$p" --quiet >>"$LOG" 2>&1 \
       || say "WARNING: analysis of $p failed (see log)"

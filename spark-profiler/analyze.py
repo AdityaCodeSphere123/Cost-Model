@@ -101,6 +101,15 @@ def signal(values):
     return str(int(ok)), (fmt(abs(med) / iqr) if iqr > 0 else "inf")
 
 
+def pod_lost(r):
+    """Kubernetes: an executor pod died during this JVM run (its replacement is not in the cgroup list)."""
+    if r.get("deploy_mode") != "kubernetes-client":
+        return False
+    used, n = num(r.get("executors_used")), num(r.get("executors"))
+    return (used is not None and n is not None and used > n) or \
+        (r.get("os_probe") == "linux-procfs" and r.get("executors_cgroup_cpu_ns", "") == "")
+
+
 def steal_share(r):
     steal, wall, cpus = num(r.get("os_sys_steal_ns")), num(r.get("wall_total_ns")), num(r.get("os_sys_cpus_after"))
     if steal is None or not wall or not cpus:
@@ -173,6 +182,7 @@ def main():
     stolen = 0
     n_disturbed = defaultdict(int)
     undrained = 0
+    lost_pods = 0
     for (run_id, pair), d in pairs.items():
         if "baseline" not in d or "operator" not in d:
             dropped += 1
@@ -183,6 +193,9 @@ def main():
             continue
         if "0" in (o.get("spark_listener_drained"), b.get("spark_listener_drained")):
             undrained += 1  # Spark's task metrics of one run were incomplete
+            continue
+        if pod_lost(o) or pod_lost(b):
+            lost_pods += 1  # an executor died and was replaced: recomputed tasks, other pods' counters
             continue
         jo, jb = num(o.get("spark_jobs")), num(b.get("spark_jobs"))
         jobs_differ = jo is not None and jb is not None and jb > jo   # more jobs in the operator plan (sort's sampling job) is real cost
@@ -273,7 +286,8 @@ def main():
 
     print(f"pairs: {len(pair_rows)}  configs: {len(cost_rows)}  unpaired runs dropped: {dropped}  "
           f"pairs disturbed by VM steal time dropped: {stolen}  "
-          f"pairs with incomplete Spark metrics dropped: {undrained}")
+          f"pairs with incomplete Spark metrics dropped: {undrained}  "
+          f"pairs with a lost executor pod dropped: {lost_pods}")
     print(f"wrote {out_dir}/pairs.csv, operator_costs.csv, baseline_costs.csv")
     n_dist = sum(1 for p in pair_rows if p["disturbed"] == "1")
     lost = sorted(c for c in n_disturbed if c not in by_config)

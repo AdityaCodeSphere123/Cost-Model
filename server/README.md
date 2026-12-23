@@ -138,7 +138,6 @@ Known Wayang behaviour on Kubernetes: Wayang sets shuffle partitions to 2 x `spa
 | `setup-vm.sh` | optional, with sudo: installs python3, Java 17, Spark 3.5.7, taskset |
 | `sweep.py`, `plan_lanes.py`, `next_chunk.py`, `merge_lanes.py`, `env.sh` | config lists, lane plan, chunks, merge, tool lookup |
 | `validate_data.py`, `calibration_report.py` | data checks, lanes-vs-alone report |
-| `legacy/run-cluster.sh` | the old Spark standalone cluster runner (replaced by run-k8s.sh) |
 
 ## Changes since the November run
 
